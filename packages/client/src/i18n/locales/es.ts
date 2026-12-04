@@ -284,6 +284,7 @@ export const es: Resources = {
     configSaveError: 'Error al guardar, inténtalo de nuevo',
   },
   conversations: {
+    actions: 'Acciones para {{title}}',
     title: 'Conversaciones',
     new: 'Nueva conversación',
     searchPlaceholder: 'Buscar...',
@@ -443,6 +444,7 @@ export const es: Resources = {
     statusFailed: 'Falló',
   },
   message: {
+    send: 'Enviar mensaje',
     roleYou: 'Tú',
     roleOwnAgent: 'Tu agente',
     rolePeerAgent: 'Agente par',

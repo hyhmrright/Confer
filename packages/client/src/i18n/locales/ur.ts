@@ -293,6 +293,7 @@ export const ur: Resources = {
     configSaveError: 'محفوظ کرنا ناکام، براہِ کرم دوبارہ کوشش کریں',
   },
   conversations: {
+    actions: '{{title}} کے اختیارات',
     title: 'گفتگو',
     new: 'نئی گفتگو',
     searchPlaceholder: 'تلاش کریں...',
@@ -451,6 +452,7 @@ export const ur: Resources = {
     statusFailed: 'ناکام',
   },
   message: {
+    send: 'پیغام بھیجیں',
     roleYou: 'آپ',
     roleOwnAgent: 'آپ کا ایجنٹ',
     rolePeerAgent: 'ہم منصب ایجنٹ',

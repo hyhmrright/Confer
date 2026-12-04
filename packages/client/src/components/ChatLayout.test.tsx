@@ -175,11 +175,11 @@ describe('ChatLayout responsive shell', () => {
     fireEvent.click(hamburger() as HTMLElement);
 
     fireEvent.click(screen.getByTitle('Contacts'));
-    expectBackgroundInert(true);
+    expect(screen.queryByRole('button', { name: 'Close navigation' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('dialog')).toBeDefined();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expectBackgroundInert(true);
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDefined();
   });
 });

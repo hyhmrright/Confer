@@ -293,6 +293,7 @@ export const ru: Resources = {
     configSaveError: 'Не удалось сохранить, попробуйте ещё раз',
   },
   conversations: {
+    actions: 'Действия с «{{title}}»',
     title: 'Диалоги',
     new: 'Новый диалог',
     searchPlaceholder: 'Поиск...',
@@ -451,6 +452,7 @@ export const ru: Resources = {
     statusFailed: 'Ошибка',
   },
   message: {
+    send: 'Отправить сообщение',
     roleYou: 'Вы',
     roleOwnAgent: 'Ваш агент',
     rolePeerAgent: 'Агент собеседника',

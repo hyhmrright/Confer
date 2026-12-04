@@ -157,7 +157,7 @@ export function MemoryPage() {
                     )}
                     <h3 className="text-xs font-semibold text-ink-primary truncate">{mem.title}</h3>
                   </div>
-                  <p className="text-[11px] text-ink-secondary mt-1 leading-relaxed whitespace-pre-wrap line-clamp-3">
+                  <p className="text-sm text-ink-secondary mt-1 leading-relaxed whitespace-pre-wrap line-clamp-3">
                     {mem.content}
                   </p>
                   <MemoryEditor id={mem.id} content={mem.content} />
@@ -177,7 +177,7 @@ export function MemoryPage() {
                     {formatShortDateTime(mem.updated_at)}
                   </p>
                 </div>
-                <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                <div className="flex flex-col gap-1 hover:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0">
                   <button
                     type="button"
                     onClick={() => updateMemory(mem.id, { pinned: !mem.pinned })}

@@ -1,7 +1,7 @@
 import { permissionRequestEventSchema } from '@confer/shared';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
 import { useIsNarrow } from '../hooks/use-is-narrow.js';
 import type { TranslationKey } from '../i18n/index.js';
@@ -26,6 +26,7 @@ import { ErrandInbox } from './ErrandInbox.js';
 import { BookOpen, Database, Menu, MessageCircle, Settings, Shield, Users } from './Icons.js';
 import { LanguageSwitcherCompact } from './LanguageSwitcher.js';
 import { MessageView } from './MessageView.js';
+import { NewConversationButton } from './NewConversationButton.js';
 import { PermissionInbox } from './PermissionInbox.js';
 import { Sidebar } from './Sidebar.js';
 
@@ -89,9 +90,9 @@ function NavRail({
 }) {
   const { t } = useTranslation();
   return (
-    <nav className="w-[52px] shrink-0 flex flex-col items-center py-3 gap-0.5 bg-dark-nav border-r border-dark-border">
+    <nav className="w-[52px] lg:w-44 lg:px-3 shrink-0 flex flex-col items-center py-3 gap-0.5 bg-dark-nav border-r border-dark-border">
       {/* Logo */}
-      <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center mb-4 shadow-lg shadow-primary-900/60">
+      <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center lg:self-start lg:ms-2 mb-4 shadow-lg shadow-primary-900/60">
         <span className="text-white text-xs font-bold font-mono tracking-wider">C</span>
       </div>
 
@@ -104,7 +105,8 @@ function NavRail({
             key={id}
             onClick={() => setTab(id)}
             title={t(labelKey)}
-            className={`relative w-9 h-9 flex items-center justify-center rounded-lg transition-all duration-150 group ${FOCUS_RING}
+            aria-current={active ? 'page' : undefined}
+            className={`relative w-10 h-11 lg:w-full lg:justify-start lg:px-3 gap-2 flex items-center justify-center rounded-lg transition-all duration-150 group ${FOCUS_RING}
               ${
                 active
                   ? 'bg-primary-600/15 text-primary-400'
@@ -114,7 +116,8 @@ function NavRail({
             {active && (
               <span className="absolute start-0 top-1/2 -translate-y-1/2 w-[2px] h-5 bg-primary-500 rounded-e-full" />
             )}
-            <Icon className="w-[18px] h-[18px]" />
+            <Icon className="w-[18px] h-[18px] shrink-0" />
+            <span className="hidden lg:inline text-sm text-start">{t(labelKey)}</span>
           </button>
         );
       })}
@@ -154,7 +157,9 @@ function NavRail({
 
 export function ChatLayout() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<Tab>('conversations');
+  const [params, setParams] = useSearchParams();
+  const tab = NAV_ITEMS.find((item) => item.id === params.get('view'))?.id ?? 'conversations';
+  const setTab = (view: Tab) => setParams(view === 'conversations' ? {} : { view });
   // Per-field selectors, not `useXStore()`. Zustand's setState replaces the
   // state object wholesale, so subscribing to the whole store re-renders this
   // component — and with it NavRail, Sidebar, both inboxes and the entire
@@ -276,7 +281,7 @@ export function ChatLayout() {
   const activeNavLabel = NAV_ITEMS.find((item) => item.id === tab)?.labelKey ?? 'nav.conversations';
 
   return (
-    <div className="h-screen flex flex-col md:flex-row bg-dark-base text-ink-primary overflow-hidden">
+    <div className="h-dvh flex flex-col md:flex-row bg-dark-base text-ink-primary overflow-hidden">
       {/* Below md this bar is the only way to reach navigation at all. It goes
           inert alongside the content once the drawer is open, so the hamburger
           can't be focused while claiming to be expanded and doing nothing. */}
@@ -323,7 +328,10 @@ export function ChatLayout() {
       >
         <NavRail
           tab={tab}
-          setTab={setTab}
+          setTab={(next) => {
+            setTab(next);
+            if (next !== 'conversations') setDrawerOpen(false);
+          }}
           initials={initials}
           isAdmin={user?.role === 'admin'}
           onAdmin={() => navigate('/admin')}
@@ -332,28 +340,53 @@ export function ChatLayout() {
           onLogout={handleLogout}
         />
 
-        <Sidebar tab={tab} onLogout={handleLogout} onNavigate={() => setDrawerOpen(false)} />
+        {(tab === 'conversations' || drawerShown) && (
+          <Sidebar
+            tab="conversations"
+            onNavigate={() => {
+              setTab('conversations');
+              setDrawerOpen(false);
+            }}
+          />
+        )}
       </div>
 
       {/* Inert while the drawer covers it, so Tab stays in the drawer without a
           hand-rolled focus trap. */}
-      <div className="flex-1 flex min-h-0 min-w-0" inert={drawerShown}>
-        {activeConversationId ? (
-          <MessageView />
-        ) : (
-          <div className="flex-1 flex items-center justify-center">
-            <EmptyState
-              icon={MessageCircle}
-              title={t('nav.emptyTitle')}
-              hint={t('nav.emptyHint')}
-            />
-          </div>
-        )}
-      </div>
+      <main className="flex-1 flex flex-col min-h-0 min-w-0" inert={drawerShown}>
+        <div className="flex flex-1 min-h-0 min-w-0">
+          {tab !== 'conversations' ? (
+            <div className="flex w-full min-w-0 p-2 md:p-6 lg:p-8">
+              <div className="mx-auto flex w-full max-w-4xl min-h-0 overflow-hidden rounded-2xl border border-dark-border">
+                <Sidebar
+                  tab={tab}
+                  onNavigate={() => {
+                    setTab('conversations');
+                    setDrawerOpen(false);
+                  }}
+                />
+              </div>
+            </div>
+          ) : activeConversationId ? (
+            <MessageView key={activeConversationId} />
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center gap-4 p-6">
+              <EmptyState
+                icon={MessageCircle}
+                title={t('nav.emptyTitle')}
+                hint={t('nav.emptyHint')}
+              />
+              <NewConversationButton />
+            </div>
+          )}
+        </div>
 
+        <div className="order-first shrink-0 border-b border-dark-border bg-dark-panel px-3 md:px-6">
+          <ErrandInbox />
+        </div>
+      </main>
       <div hidden={drawerShown} className={drawerShown ? undefined : 'contents'}>
         <PermissionInbox />
-        <ErrandInbox />
       </div>
       <AddContactDialog />
     </div>

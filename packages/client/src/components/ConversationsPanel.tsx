@@ -6,12 +6,12 @@ import { snippetAround } from '../lib/snippet.js';
 import { FOCUS_RING } from '../lib/styles.js';
 import { useChatStore } from '../stores/chat.js';
 import { Archive, Bot, Pencil, Trash } from './Icons.js';
-import { PanelHeader } from './PanelHeader.js';
+import { NewConversationButton } from './NewConversationButton.js';
 import { SearchField } from './SearchField.js';
 
 type Conversation = ReturnType<typeof useChatStore.getState>['conversations'][number];
 
-const ROW_ACTION = `p-1 rounded text-ink-muted transition-colors ${FOCUS_RING}`;
+const ROW_ACTION = `p-2 rounded text-ink-muted transition-colors ${FOCUS_RING}`;
 
 // `onNavigate` fires once a conversation becomes the active one. On a narrow
 // viewport the panel is inside the drawer covering the messages, so picking a
@@ -26,20 +26,12 @@ export function ConversationsPanel({ onNavigate }: { onNavigate?: () => void }) 
   const showArchived = useChatStore((s) => s.showArchived);
   const setShowArchived = useChatStore((s) => s.setShowArchived);
   const selectConversation = useChatStore((s) => s.selectConversation);
-  const createConversation = useChatStore((s) => s.createConversation);
 
   const filtered = conversations.filter((c) =>
     (c.name ?? '').toLowerCase().includes(query.toLowerCase()),
   );
   // Names are matched on the list in hand; message text only the server has.
   const { hits, searching } = useMessageSearch(query);
-
-  const handleNew = async () => {
-    if (showArchived) await setShowArchived(false);
-    const id = await createConversation();
-    await selectConversation(id);
-    onNavigate?.();
-  };
 
   const handleSelect = async (id: string, name?: string) => {
     await selectConversation(id, name);
@@ -48,11 +40,12 @@ export function ConversationsPanel({ onNavigate }: { onNavigate?: () => void }) 
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      <PanelHeader
-        title={showArchived ? t('conversations.showArchived') : t('conversations.title')}
-        actionLabel={t('conversations.new')}
-        onAction={handleNew}
-      />
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-dark-border px-4 py-4">
+        <h2 className="font-semibold text-ink-primary">
+          {showArchived ? t('conversations.showArchived') : t('conversations.title')}
+        </h2>
+        <NewConversationButton onNavigate={onNavigate} />
+      </header>
       <SearchField
         name="conversation-search"
         value={query}
@@ -116,7 +109,9 @@ function ConversationRow({
   const renameConversation = useChatStore((s) => s.renameConversation);
   const setArchived = useChatStore((s) => s.setArchived);
   const deleteConversation = useChatStore((s) => s.deleteConversation);
-  const [hovered, setHovered] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const actionFailed = () => setFailed(true);
   // The draft name while renaming; null when not.
   const [draft, setDraft] = useState<string | null>(null);
 
@@ -127,16 +122,13 @@ function ConversationRow({
   const commitRename = () => {
     const name = draft?.trim();
     setDraft(null);
-    if (name && name !== conv.name) void renameConversation(conv.id, name);
+    if (name && name !== conv.name) void renameConversation(conv.id, name).catch(actionFailed);
   };
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: hover-only affordance; the real controls are the nested buttons, which already carry keyboard focus
     <div
       className={`relative group transition-colors duration-100
         ${active ? 'bg-dark-active' : 'hover:bg-dark-hover'}`}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
     >
       {active && (
         <span className="absolute start-0 top-1/2 -translate-y-1/2 w-[2px] h-7 bg-primary-500 rounded-e-full" />
@@ -167,7 +159,7 @@ function ConversationRow({
           <button
             type="button"
             onClick={onSelect}
-            className="flex-1 min-w-0 text-start cursor-pointer after:absolute after:inset-0"
+            className="flex-1 min-w-0 text-start cursor-pointer"
           >
             <p
               className={`text-xs font-medium truncate transition-colors
@@ -178,7 +170,7 @@ function ConversationRow({
             <p className="eyebrow text-ink-muted mt-0.5">{formatShortDateTime(conv.updated_at)}</p>
           </button>
         )}
-        {unread > 0 && !hovered && draft === null && (
+        {unread > 0 && draft === null && (
           <span
             role="status"
             aria-label={t('conversations.unread', { count: unread })}
@@ -187,9 +179,28 @@ function ConversationRow({
             {unread > 99 ? '99+' : unread}
           </span>
         )}
+        {draft === null && (
+          <button
+            type="button"
+            aria-label={t('conversations.actions', { title })}
+            aria-expanded={actionsOpen}
+            onClick={() => {
+              setActionsOpen(!actionsOpen);
+              setFailed(false);
+            }}
+            className="size-9 shrink-0 rounded-lg text-ink-secondary hover:bg-dark-active"
+          >
+            •••
+          </button>
+        )}
       </div>
-      {hovered && draft === null && (
-        <div className="absolute end-2.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5 bg-dark-hover rounded">
+      {failed && (
+        <p className="px-3 text-xs text-red-300" role="alert">
+          {t('features.failed')}
+        </p>
+      )}
+      {actionsOpen && draft === null && (
+        <div className="flex justify-end items-center gap-2 px-3 pb-2">
           <button
             type="button"
             onClick={() => setDraft(conv.name ?? '')}
@@ -201,7 +212,7 @@ function ConversationRow({
           </button>
           <button
             type="button"
-            onClick={() => setArchived(conv.id, !archived)}
+            onClick={() => setArchived(conv.id, !archived).catch(actionFailed)}
             className={`${ROW_ACTION} hover:text-ink-primary`}
             title={archived ? t('conversations.unarchive') : t('conversations.archive')}
             aria-label={archived ? t('conversations.unarchive') : t('conversations.archive')}
@@ -210,7 +221,7 @@ function ConversationRow({
           </button>
           <button
             type="button"
-            onClick={() => deleteConversation(conv.id)}
+            onClick={() => deleteConversation(conv.id).catch(actionFailed)}
             className={`${ROW_ACTION} hover:text-red-400 hover:bg-red-900/20`}
             title={t('conversations.delete')}
             aria-label={t('conversations.delete')}

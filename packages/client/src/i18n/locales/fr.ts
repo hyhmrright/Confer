@@ -290,6 +290,7 @@ export const fr: Resources = {
     configSaveError: "Échec de l'enregistrement, veuillez réessayer",
   },
   conversations: {
+    actions: 'Actions pour {{title}}',
     title: 'Conversations',
     new: 'Nouvelle conversation',
     searchPlaceholder: 'Rechercher...',
@@ -452,6 +453,7 @@ export const fr: Resources = {
     statusFailed: 'Échec',
   },
   message: {
+    send: 'Envoyer le message',
     roleYou: 'Vous',
     roleOwnAgent: 'Votre agent',
     rolePeerAgent: 'Agent pair',

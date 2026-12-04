@@ -285,6 +285,7 @@ export const en: Resources = {
     configSaveError: 'Failed to save, please retry',
   },
   conversations: {
+    actions: 'Actions for {{title}}',
     title: 'Conversations',
     new: 'New chat',
     searchPlaceholder: 'Search...',
@@ -442,6 +443,7 @@ export const en: Resources = {
     statusFailed: 'Failed',
   },
   message: {
+    send: 'Send message',
     roleYou: 'You',
     roleOwnAgent: 'Your agent',
     rolePeerAgent: 'Peer agent',

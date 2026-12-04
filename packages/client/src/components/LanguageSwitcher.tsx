@@ -92,7 +92,7 @@ export function LanguageSwitcherCompact({ placement = 'inline-end' }: { placemen
       {open && (
         <div
           role="menu"
-          className={`absolute ${MENU_POSITION[placement]} w-40 rounded-lg bg-dark-panel border border-dark-border shadow-lg z-50 overflow-hidden`}
+          className={`absolute ${MENU_POSITION[placement]} w-40 rounded-lg bg-dark-panel border border-dark-border shadow-lg z-50 max-h-[60dvh] overflow-y-auto`}
         >
           {SUPPORTED_LANGUAGES.map((lng) => (
             <button

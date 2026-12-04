@@ -273,6 +273,7 @@ export const zh = {
     configSaveError: '保存失败，请重试',
   },
   conversations: {
+    actions: '管理「{{title}}」',
     title: '对话',
     new: '新对话',
     searchPlaceholder: '搜索...',
@@ -426,6 +427,7 @@ export const zh = {
     statusFailed: '失败',
   },
   message: {
+    send: '发送消息',
     roleYou: '你',
     roleOwnAgent: '你的 Agent',
     rolePeerAgent: '对方 Agent',

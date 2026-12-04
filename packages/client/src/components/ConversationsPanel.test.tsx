@@ -61,9 +61,9 @@ describe('ConversationsPanel', () => {
 
   test('renames inline: Enter saves the trimmed name, Escape abandons it', async () => {
     render(<ConversationsPanel />);
-    const row = screen.getByText('Vendor thread').closest('div.group') as HTMLElement;
+    const actions = screen.getByRole('button', { name: 'Actions for Vendor thread' });
 
-    fireEvent.mouseEnter(row);
+    fireEvent.click(actions);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const input = screen.getByRole('textbox', { name: 'Conversation name' });
     fireEvent.change(input, { target: { value: '  Acme pricing ' } });
@@ -73,7 +73,6 @@ describe('ConversationsPanel', () => {
     expect(patch).toHaveBeenCalledWith('/conversations/c2', { name: 'Acme pricing' });
     await waitFor(() => expect(screen.getByText('Acme pricing')).toBeDefined());
 
-    fireEvent.mouseEnter(row);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Conversation name' }), {
       key: 'Escape',
@@ -83,9 +82,9 @@ describe('ConversationsPanel', () => {
 
   test('archiving takes the thread off this shelf; the toggle shows the other one', async () => {
     render(<ConversationsPanel />);
-    const row = screen.getByText('Vendor thread').closest('div.group') as HTMLElement;
+    const actions = screen.getByRole('button', { name: 'Actions for Vendor thread' });
 
-    fireEvent.mouseEnter(row);
+    fireEvent.click(actions);
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(screen.queryByText('Vendor thread')).toBeNull());
     expect(patch).toHaveBeenCalledWith('/conversations/c2', { archived: true });

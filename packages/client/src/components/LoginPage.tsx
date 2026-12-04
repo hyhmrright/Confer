@@ -91,198 +91,189 @@ export function LoginPage() {
     transition-all duration-150 font-sans`;
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-dark-base">
-      <Link className="absolute top-6 start-6 text-sm text-primary-400" to="/demo">
-        {t('features.demo')}
-      </Link>
-      {/* Ruled ground — the faint blue lines of a correspondence pad. Horizontal
-          only: a full grid read as generic technical wallpaper, and this is the
-          one screen where the product should look like stationery. The colour
-          reads from the seal token rather than repeating a literal hex, which is
-          how the old value drifted off-palette and stayed there. */}
-      <div
-        className="absolute inset-0 opacity-[0.04]"
-        style={{
-          backgroundImage: 'linear-gradient(var(--color-primary-400) 1px, transparent 1px)',
-          backgroundSize: '100% 32px',
-        }}
-      />
-
-      {/* The switcher has to live on this screen, not only behind it. Both of
-          the app's other switchers are inside the authenticated shell, so a
-          visitor whose browser language is none of the eleven met an English
-          signup form with no way out of it — on the one screen that decides
-          whether they sign up at all. */}
-      <div className="absolute top-4 end-4 z-10">
+    <main className="min-h-dvh grid place-items-center px-5 py-20 bg-dark-base">
+      <header className="absolute inset-x-0 top-0 flex items-center justify-between gap-3 px-5 py-3 border-b border-dark-border bg-dark-nav">
+        <Link
+          className={`rounded-lg px-3 py-2 text-sm text-primary-300 hover:bg-dark-hover ${FOCUS_RING}`}
+          to="/demo"
+        >
+          {t('features.demo')}
+        </Link>
         <LanguageSwitcherCompact placement="block-end" />
-      </div>
-
-      <div className="relative w-full max-w-sm px-4">
-        {/* Wordmark */}
-        <div className="text-center mb-8">
-          <div className="w-11 h-11 rounded-lg bg-primary-600 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-primary-900/60">
-            <span className="text-white text-lg font-bold font-mono">C</span>
+      </header>
+      <div className="w-full max-w-3xl grid gap-7 md:grid-cols-2 md:items-center md:gap-12">
+        <div className="text-center md:text-start">
+          <div
+            aria-hidden="true"
+            className="mx-auto md:ms-0 mb-4 grid size-12 place-items-center rounded-2xl bg-primary-600 font-display text-3xl text-white"
+          >
+            C
           </div>
-          <h1 className="font-display text-3xl text-ink-primary">Confer</h1>
-          <p className="text-sm text-ink-secondary mt-1.5">{t('login.tagline')}</p>
+          <h1 className="font-display text-4xl md:text-6xl text-ink-primary">Confer</h1>
+          <p className="text-base text-ink-secondary mt-3">{t('login.tagline')}</p>
         </div>
+        <div>
+          {/* Card */}
+          <div className="bg-dark-panel rounded-2xl border border-dark-border p-8 shadow-2xl shadow-black/40">
+            <h2 className="text-base font-semibold text-ink-primary mb-1">
+              {needsCode
+                ? t('login.totpTitle')
+                : isRegister
+                  ? t('login.createAccount')
+                  : t('login.welcomeBack')}
+            </h2>
+            <p className="text-xs text-ink-muted mb-6">
+              {needsCode
+                ? t('login.totpHint')
+                : isRegister
+                  ? t('login.registerHint')
+                  : t('login.loginHint')}
+            </p>
 
-        {/* Card */}
-        <div className="bg-dark-panel rounded-2xl border border-dark-border p-8 shadow-2xl shadow-black/40">
-          <h2 className="text-base font-semibold text-ink-primary mb-1">
-            {needsCode
-              ? t('login.totpTitle')
-              : isRegister
-                ? t('login.createAccount')
-                : t('login.welcomeBack')}
-          </h2>
-          <p className="text-xs text-ink-muted mb-6">
-            {needsCode
-              ? t('login.totpHint')
-              : isRegister
-                ? t('login.registerHint')
-                : t('login.loginHint')}
-          </p>
-
-          {needsCode ? (
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              <div>
-                <FieldLabel htmlFor="login-code">{t('login.totpCode')}</FieldLabel>
-                <input
-                  id="login-code"
-                  autoComplete="one-time-code"
-                  // biome-ignore lint/a11y/noAutofocus: the step exists only to take this one field
-                  autoFocus
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className={inputCls}
-                  required
-                />
-              </div>
-              <StatusMsg error={codeError ?? error} success={null} />
-              <button
-                type="submit"
-                disabled={loading}
-                className={`w-full py-2.5 bg-primary-600 text-white rounded-xl text-sm font-medium
-                  hover:bg-primary-500 ${DISABLED_FILLED} transition-colors flex items-center justify-center gap-2 mt-1 ${FOCUS_RING}`}
-              >
-                {loading && <Loader className="w-4 h-4 animate-spin" />}
-                {loading ? t('login.processing') : t('login.verify')}
-              </button>
-              <button
-                type="button"
-                onClick={backToPassword}
-                className="w-full text-xs text-ink-muted hover:text-ink-secondary transition-colors"
-              >
-                {t('login.back')}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              {needsGateway && (
+            {needsCode ? (
+              <form onSubmit={handleSubmit} className="space-y-3.5">
                 <div>
-                  <FieldLabel htmlFor="login-gateway">{t('login.gateway')}</FieldLabel>
+                  <FieldLabel htmlFor="login-code">{t('login.totpCode')}</FieldLabel>
                   <input
-                    id="login-gateway"
-                    type="text"
-                    inputMode="url"
-                    autoComplete="url"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    value={gateway}
-                    onChange={(e) => setGateway(e.target.value)}
-                    placeholder={t('login.gatewayPlaceholder')}
+                    id="login-code"
+                    autoComplete="one-time-code"
+                    // biome-ignore lint/a11y/noAutofocus: the step exists only to take this one field
+                    autoFocus
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
                     className={inputCls}
                     required
                   />
-                  <p
-                    className={`text-xs mt-1.5 ${gatewayInvalid ? 'text-red-400' : 'text-ink-muted'}`}
-                  >
-                    {gatewayInvalid ? t('login.gatewayInvalid') : t('login.gatewayHint')}
-                  </p>
                 </div>
-              )}
+                <StatusMsg error={codeError ?? error} success={null} />
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className={`w-full py-2.5 bg-primary-600 text-white rounded-xl text-sm font-medium
+                  hover:bg-primary-500 ${DISABLED_FILLED} transition-colors flex items-center justify-center gap-2 mt-1 ${FOCUS_RING}`}
+                >
+                  {loading && <Loader className="w-4 h-4 animate-spin" />}
+                  {loading ? t('login.processing') : t('login.verify')}
+                </button>
+                <button
+                  type="button"
+                  onClick={backToPassword}
+                  className="w-full text-xs text-ink-muted hover:text-ink-secondary transition-colors"
+                >
+                  {t('login.back')}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-3.5">
+                {needsGateway && (
+                  <div>
+                    <FieldLabel htmlFor="login-gateway">{t('login.gateway')}</FieldLabel>
+                    <input
+                      id="login-gateway"
+                      type="text"
+                      inputMode="url"
+                      autoComplete="url"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      value={gateway}
+                      onChange={(e) => setGateway(e.target.value)}
+                      placeholder={t('login.gatewayPlaceholder')}
+                      className={inputCls}
+                      required
+                    />
+                    <p
+                      className={`text-xs mt-1.5 ${gatewayInvalid ? 'text-red-400' : 'text-ink-muted'}`}
+                    >
+                      {gatewayInvalid ? t('login.gatewayInvalid') : t('login.gatewayHint')}
+                    </p>
+                  </div>
+                )}
 
-              <div>
-                <FieldLabel htmlFor="login-username">{t('login.username')}</FieldLabel>
-                <input
-                  id="login-username"
-                  type="text"
-                  autoComplete="username"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder={t('login.usernamePlaceholder')}
-                  className={inputCls}
-                  required
-                  minLength={3}
-                />
-              </div>
-
-              {isRegister && (
                 <div>
-                  <FieldLabel htmlFor="login-displayname">
-                    {t('login.displayName')}{' '}
-                    <span className="text-ink-muted font-normal">{t('common.optional')}</span>
-                  </FieldLabel>
+                  <FieldLabel htmlFor="login-username">{t('login.username')}</FieldLabel>
                   <input
-                    id="login-displayname"
+                    id="login-username"
                     type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder={t('login.displayNamePlaceholder')}
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder={t('login.usernamePlaceholder')}
                     className={inputCls}
+                    required
+                    minLength={3}
                   />
                 </div>
-              )}
 
-              <div>
-                <FieldLabel htmlFor="login-password">{t('login.password')}</FieldLabel>
-                <input
-                  id="login-password"
-                  type="password"
-                  // One field serving both modes: telling the password manager
-                  // which it is, is the difference between offering the saved
-                  // credential and offering to generate a new one.
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t('login.passwordPlaceholder')}
-                  className={inputCls}
-                  required
-                  minLength={8}
-                />
-              </div>
+                {isRegister && (
+                  <div>
+                    <FieldLabel htmlFor="login-displayname">
+                      {t('login.displayName')}{' '}
+                      <span className="text-ink-muted font-normal">{t('common.optional')}</span>
+                    </FieldLabel>
+                    <input
+                      id="login-displayname"
+                      type="text"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder={t('login.displayNamePlaceholder')}
+                      className={inputCls}
+                    />
+                  </div>
+                )}
 
-              <StatusMsg error={error} success={null} />
+                <div>
+                  <FieldLabel htmlFor="login-password">{t('login.password')}</FieldLabel>
+                  <input
+                    id="login-password"
+                    type="password"
+                    // One field serving both modes: telling the password manager
+                    // which it is, is the difference between offering the saved
+                    // credential and offering to generate a new one.
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t('login.passwordPlaceholder')}
+                    className={inputCls}
+                    required
+                    minLength={8}
+                  />
+                </div>
 
-              <button
-                type="submit"
-                disabled={loading}
-                className={`w-full py-2.5 bg-primary-600 text-white rounded-xl text-sm font-medium
+                <StatusMsg error={error} success={null} />
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className={`w-full py-2.5 bg-primary-600 text-white rounded-xl text-sm font-medium
                 hover:bg-primary-500 ${DISABLED_FILLED} transition-colors flex items-center justify-center gap-2 mt-1 ${FOCUS_RING}`}
-              >
-                {loading && <Loader className="w-4 h-4 animate-spin" />}
-                {loading
-                  ? t('login.processing')
-                  : isRegister
-                    ? t('login.register')
-                    : t('login.login')}
-              </button>
-            </form>
-          )}
-        </div>
+                >
+                  {loading && <Loader className="w-4 h-4 animate-spin" />}
+                  {loading
+                    ? t('login.processing')
+                    : isRegister
+                      ? t('login.register')
+                      : t('login.login')}
+                </button>
+              </form>
+            )}
+          </div>
 
-        <p className="text-center text-xs text-ink-muted mt-6">
-          {isRegister ? t('login.hasAccount') : t('login.noAccount')}
-          <button
-            type="button"
-            onClick={() => setIsRegister(!isRegister)}
-            className="text-primary-400 hover:text-primary-300 font-medium ms-1 transition-colors"
-          >
-            {isRegister ? t('login.goLogin') : t('login.register')}
-          </button>
-        </p>
+          <p className="text-center text-xs text-ink-muted mt-6">
+            {isRegister ? t('login.hasAccount') : t('login.noAccount')}
+            <button
+              type="button"
+              onClick={() => {
+                backToPassword();
+                useAuthStore.setState({ error: null });
+                setIsRegister(!isRegister);
+              }}
+              className="text-primary-400 hover:text-primary-300 font-medium ms-1 transition-colors"
+            >
+              {isRegister ? t('login.goLogin') : t('login.register')}
+            </button>
+          </p>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

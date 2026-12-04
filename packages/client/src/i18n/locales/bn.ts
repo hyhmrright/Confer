@@ -277,6 +277,7 @@ export const bn: Resources = {
     configSaveError: 'সংরক্ষণ ব্যর্থ, আবার চেষ্টা করুন',
   },
   conversations: {
+    actions: '{{title}} এর বিকল্প',
     title: 'কথোপকথন',
     new: 'নতুন কথোপকথন',
     searchPlaceholder: 'খুঁজুন...',
@@ -431,6 +432,7 @@ export const bn: Resources = {
     statusFailed: 'ব্যর্থ',
   },
   message: {
+    send: 'বার্তা পাঠান',
     roleYou: 'আপনি',
     roleOwnAgent: 'আপনার এজেন্ট',
     rolePeerAgent: 'সহযোগী এজেন্ট',

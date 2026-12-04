@@ -295,6 +295,7 @@ export const ar: Resources = {
     configSaveError: 'فشل الحفظ، يرجى إعادة المحاولة',
   },
   conversations: {
+    actions: 'إجراءات {{title}}',
     title: 'المحادثات',
     new: 'محادثة جديدة',
     searchPlaceholder: 'بحث...',
@@ -450,6 +451,7 @@ export const ar: Resources = {
     statusFailed: 'فشلت',
   },
   message: {
+    send: 'إرسال الرسالة',
     roleYou: 'أنت',
     roleOwnAgent: 'وكيلك',
     rolePeerAgent: 'وكيل نظير',

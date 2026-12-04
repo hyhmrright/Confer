@@ -284,6 +284,7 @@ export const ja: Resources = {
     configSaveError: '保存に失敗しました。再試行してください',
   },
   conversations: {
+    actions: '「{{title}}」の操作',
     title: '会話',
     new: '新規会話',
     searchPlaceholder: '検索...',
@@ -442,6 +443,7 @@ export const ja: Resources = {
     statusFailed: '失敗',
   },
   message: {
+    send: 'メッセージを送信',
     roleYou: 'あなた',
     roleOwnAgent: 'あなたのエージェント',
     rolePeerAgent: '相手のエージェント',

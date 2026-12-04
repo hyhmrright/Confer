@@ -1,4 +1,5 @@
 import type { ReactNode, SVGProps } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 import { FOCUS_RING } from '../lib/styles.js';
 import { ArrowLeft } from './Icons.js';
@@ -31,13 +32,15 @@ export function TabbedPage<Id extends string>({
   contentClassName,
   children,
 }: TabbedPageProps<Id>) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   return (
-    <div className="h-screen flex flex-col bg-dark-base">
+    <div className="h-dvh flex flex-col bg-dark-base">
       <header className="h-13 bg-dark-nav border-b border-dark-border flex items-center px-4 shrink-0">
         <button
           type="button"
+          aria-label={t('features.back')}
           onClick={() => navigate('/')}
           className="p-1.5 -ms-1 text-ink-muted hover:text-ink-secondary hover:bg-dark-hover rounded-lg transition-colors"
         >
@@ -58,6 +61,7 @@ export function TabbedPage<Id extends string>({
             <button
               type="button"
               key={id}
+              aria-current={activeTab === id ? 'page' : undefined}
               onClick={() => onTabChange(id)}
               className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm transition-colors shrink-0 md:w-full ${
                 activeTab === id

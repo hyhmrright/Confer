@@ -279,6 +279,7 @@ export const hi: Resources = {
     configSaveError: 'सहेजना विफल, कृपया फिर कोशिश करें',
   },
   conversations: {
+    actions: '{{title}} के विकल्प',
     title: 'बातचीत',
     new: 'नई बातचीत',
     searchPlaceholder: 'खोजें...',
@@ -433,6 +434,7 @@ export const hi: Resources = {
     statusFailed: 'विफल',
   },
   message: {
+    send: 'संदेश भेजें',
     roleYou: 'आप',
     roleOwnAgent: 'आपका एजेंट',
     rolePeerAgent: 'सहयोगी एजेंट',
