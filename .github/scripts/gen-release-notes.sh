@@ -40,15 +40,15 @@ while IFS= read -r line; do
   hash="${line%% *}"
   msg="${line#* }"
 
-  if echo "$msg" | grep -qiE '^(fix|security)\(.*security|^security:'; then
+  if grep -qiE '^(fix|security)\(.*security|^security:' <<< "$msg"; then
     security+=("$msg ($hash)")
-  elif echo "$msg" | grep -qE '^feat(\(.+\))?!?:'; then
+  elif grep -qE '^feat(\(.+\))?!?:' <<< "$msg"; then
     feats+=("$msg ($hash)")
-  elif echo "$msg" | grep -qE '^fix(\(.+\))?!?:'; then
+  elif grep -qE '^fix(\(.+\))?!?:' <<< "$msg"; then
     fixes+=("$msg ($hash)")
-  elif echo "$msg" | grep -qE '^perf(\(.+\))?!?:'; then
+  elif grep -qE '^perf(\(.+\))?!?:' <<< "$msg"; then
     perf+=("$msg ($hash)")
-  elif echo "$msg" | grep -qE '^docs(\(.+\))?!?:'; then
+  elif grep -qE '^docs(\(.+\))?!?:' <<< "$msg"; then
     docs_items+=("$msg ($hash)")
   fi
 done < <(git log "$COMMIT_RANGE" --pretty=format:"%h %s" 2>/dev/null || true)

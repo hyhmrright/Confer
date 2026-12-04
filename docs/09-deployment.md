@@ -17,7 +17,7 @@
 | `gateway` | 由 `infra/gateway.Dockerfile` 构建 | Hono API、A2A 端点、WebSocket——**单副本,原因见下** |
 | `migrate` | 一次性任务 | 执行 Drizzle 迁移后退出 |
 | `postgres` | `postgres:18-alpine` | 主数据存储 |
-| `qdrant` | `qdrant/qdrant:v1.20.0` | RAG 知识库的向量检索 |
+| `qdrant` | `qdrant/qdrant:v1.20.3` | RAG 知识库的向量检索 |
 | `minio` | `pgsty/silo` | S3 兼容的文件存储 |
 
 > **不要把 `gateway` 扩到一个副本以上。**WebSocket 连接、A2A 重放 nonce 和限流计数
