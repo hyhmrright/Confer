@@ -225,6 +225,21 @@ describe('api client', () => {
     expect(authExpired).not.toHaveBeenCalled();
   });
 
+  test.each(['503', 'offline'])(
+    'a temporary refresh failure preserves a usable session (%s)',
+    async (kind) => {
+      setToken('old');
+      setRefreshToken('refresh');
+      if (kind === 'offline') fetchMock.mockRejectedValueOnce(new Error('offline'));
+      else fetchMock.mockResolvedValueOnce(jsonResponse({}, 503));
+      expect(await realApiModule.refreshSession()).toBe(false);
+      expect(authExpired).not.toHaveBeenCalled();
+      fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: 'new', refresh_token: 'next' }));
+      expect(await realApiModule.refreshSession()).toBe(true);
+      expect(realApiModule.getToken()).toBe('new');
+    },
+  );
+
   test('throws a 401 ApiError when the refresh itself fails', async () => {
     setToken('stale');
     setRefreshToken('refresh-1');

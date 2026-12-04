@@ -2,6 +2,17 @@ import type { McpConfig } from './config.js';
 
 type FetchFn = typeof fetch;
 
+export class GatewayHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly responseText: string,
+    method: string,
+    path: string,
+  ) {
+    super(`gateway ${method} ${path} -> ${status}: ${responseText}`);
+  }
+}
+
 /**
  * Thin authenticated client over the Confer gateway REST API. Logs in lazily
  * with the configured user's credentials, caches the JWT, and re-logs in once
@@ -65,7 +76,7 @@ export class GatewayClient {
     }
     if (!res.ok) {
       const text = await res.text().catch(() => '');
-      throw new Error(`gateway ${method} ${path} -> ${res.status}: ${text}`);
+      throw new GatewayHttpError(res.status, text, method, path);
     }
     return (await res.json()) as T;
   }

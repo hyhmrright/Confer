@@ -413,7 +413,11 @@ conversation.updated          // 联系人在 {conversation_id} 里发了消息�
 `GET /api/v1/permissions/pending` 的每一行是同一个形状（额外带一个 `decision` 字段），
 由同一个构造器生成，所以轮询到的行和 socket 推来的行逐字节一致。
 
+删除记忆时，网关等待向量索引确认清理后才返回成功。索引暂时不可用会返回 HTTP 503，保留原记忆供同一 ID 重试。
+
 ## SSE（LLM streaming）
+
+仅含服务端消息 ID 的完成事件确认回复已保存。连接提前结束时，客户端可读取会话历史核对结果。
 
 ```
 GET  /api/v1/conversations/{id}/messages/{msg_id}/stream

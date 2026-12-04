@@ -3,10 +3,8 @@
 # Rebuild and restart production services, keeping the image each one replaces.
 #
 # `docker compose build` overwrites the :latest tag in place. The image that
-# held it keeps running but loses its name, and the next `docker image prune`
-# reclaims it — which is how this stack reached a state with no way back from a
-# bad deploy. Re-tagging to :previous first gives that image a name again, and
-# the reference also stops prune from collecting it.
+# held it needs a temporary name through build and health verification. Only
+# a successful replacement rotates the rollback point.
 #
 # Usage: infra/deploy.sh [service...]     (default: gateway client)
 #
@@ -20,20 +18,37 @@ set -euo pipefail
 # shellcheck source=infra/compose-images.sh
 source "$(dirname "$0")/compose-images.sh"
 
+bun run build
+
+# Keep the last running image across a failed build/start and its retries.
+# :previous continues to identify the last successful rollback point.
 for svc in "${SERVICES[@]}"; do
   img=$(image_of "$svc")
-  prev=$(previous_of "$img")
-  if docker image inspect "$img" >/dev/null 2>&1; then
-    docker tag "$img" "$prev"
-    echo "kept $prev as a rollback point"
-  else
-    echo "no existing $img; nothing to keep as a rollback point"
+  pending="${img%:*}:deploy-base"
+  if docker image inspect "$pending" >/dev/null 2>&1; then
+    continue
+  fi
+  container=$(docker compose -f "$COMPOSE" ps -q "$svc")
+  if [[ -n "$container" ]]; then
+    running=$(docker inspect --format '{{.Image}}' "$container")
+    docker tag "$running" "$pending"
   fi
 done
 
-bun run build
 docker compose -f "$COMPOSE" build "${SERVICES[@]}"
-docker compose -f "$COMPOSE" up -d "${SERVICES[@]}"
+docker compose -f "$COMPOSE" up -d --wait --wait-timeout 120 "${SERVICES[@]}"
+
+for svc in "${SERVICES[@]}"; do
+  img=$(image_of "$svc")
+  pending="${img%:*}:deploy-base"
+  if docker image inspect "$pending" >/dev/null 2>&1; then
+    # A no-op build must not replace a distinct rollback point with :latest.
+    if [[ $(docker image inspect --format '{{.Id}}' "$pending") != "$(docker image inspect --format '{{.Id}}' "$img")" ]]; then
+      docker tag "$pending" "$(previous_of "$img")"
+    fi
+    docker image rm "$pending" >/dev/null
+  fi
+done
 
 # -a, so the migrate job appears. It has exited by the time this runs, and a
 # deploy whose closing report says nothing at all about the migration step is

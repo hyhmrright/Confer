@@ -1,4 +1,5 @@
-import type { GatewayClient } from '../gateway-client.js';
+import { z } from 'zod';
+import { type GatewayClient, GatewayHttpError } from '../gateway-client.js';
 import type { ReplyResponse } from '../types.js';
 
 interface InitiateResponse {
@@ -24,13 +25,36 @@ export interface AskResult {
   error?: string;
 }
 
+const deliveryFailure = z.object({
+  status: z.literal('failed'),
+  conversation_id: z.string().min(1),
+  message_id: z.string().min(1),
+  error: z.string(),
+});
+
+function decodeDeliveryFailure(error: unknown): InitiateResponse {
+  if (error instanceof GatewayHttpError && error.status === 502) {
+    let body: unknown;
+    try {
+      body = JSON.parse(error.responseText);
+    } catch {
+      throw error;
+    }
+    const parsed = deliveryFailure.safeParse(body);
+    if (parsed.success) return parsed.data;
+  }
+  throw error;
+}
+
 export async function askAgent(client: GatewayClient, input: AskInput): Promise<AskResult> {
   const peer = encodeURIComponent(input.peerId);
-  const initiated = await client.post<InitiateResponse>(`/api/v1/consult/${peer}`, {
-    question: input.question,
-    code_context: input.codeContext,
-    language: input.language,
-  });
+  const initiated = await client
+    .post<InitiateResponse>(`/api/v1/consult/${peer}`, {
+      question: input.question,
+      code_context: input.codeContext,
+      language: input.language,
+    })
+    .catch(decodeDeliveryFailure);
 
   const handle = { conversationId: initiated.conversation_id, messageId: initiated.message_id };
 

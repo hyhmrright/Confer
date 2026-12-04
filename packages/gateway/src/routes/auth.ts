@@ -292,8 +292,9 @@ authRoutes.post('/refresh', rateLimit(30, 60_000), async (c) => {
       expires_in: tokens.expiresIn,
     });
   } catch (e) {
-    if (e instanceof AppError) throw e;
-    throw new AppError('unauthorized', 'Invalid or expired refresh token', 401);
+    if (e instanceof jose.errors.JOSEError)
+      throw new AppError('unauthorized', 'Invalid or expired refresh token', 401);
+    throw e;
   }
 });
 

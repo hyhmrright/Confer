@@ -7,7 +7,7 @@ import { extractFacts } from '../lib/memory-extract.js';
 import {
   ensureMemoryCollection,
   type MemoryHit,
-  searchMemories,
+  searchLiveMemories,
   upsertMemory,
 } from '../lib/memory-store.js';
 
@@ -52,7 +52,7 @@ export async function extractAndStore(input: ExtractAndStoreInput): Promise<void
     seen.add(text);
 
     // Dedup: skip if a near-identical memory already exists.
-    const similar = await searchMemories(
+    const similar = await searchLiveMemories(
       vector,
       input.userId,
       1,
@@ -62,21 +62,22 @@ export async function extractAndStore(input: ExtractAndStoreInput): Promise<void
     if (similar.length > 0) continue;
 
     const memoryId = newId();
-    // PG row is written first; if the Qdrant upsert throws, the row persists (listable/manageable) but won't be recall-searchable until re-indexed. Acceptable for the fire-and-forget caller.
-    await db.insert(agentMemories).values({
-      id: memoryId,
-      user_id: input.userId,
-      title: text.slice(0, 80),
-      content: text,
-      source: input.source,
-    });
-    await upsertMemory({
-      memoryId,
-      userId: input.userId,
-      text,
-      vector,
-      provider: input.embeddingProvider,
-      source: input.source,
+    await db.transaction(async (tx) => {
+      await tx.insert(agentMemories).values({
+        id: memoryId,
+        user_id: input.userId,
+        title: text.slice(0, 80),
+        content: text,
+        source: input.source,
+      });
+      await upsertMemory({
+        memoryId,
+        userId: input.userId,
+        text,
+        vector,
+        provider: input.embeddingProvider,
+        source: input.source,
+      });
     });
   }
 }
@@ -112,7 +113,7 @@ export async function recallMemories(
   ]);
   const vector = vectors[0];
   if (!vector) return { fragment: '', hits: [] };
-  const hits = await searchMemories(
+  const hits = await searchLiveMemories(
     vector,
     userId,
     RECALL_TOP_K,

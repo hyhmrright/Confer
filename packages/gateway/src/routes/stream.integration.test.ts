@@ -153,6 +153,31 @@ describe('GET /stream tool execution', () => {
     ).toHaveLength(0);
   });
 
+  test('truncated provider stream reports failure without persisting its partial reply', async () => {
+    const convId = await seedConversation(user.id);
+    const msgId = await seedMessage(convId, user.id);
+    await seedParticipant(convId, user.id);
+    await seedAgent(user.id);
+    await put('/api/v1/agents/me/llm-keys', {
+      token: user.token,
+      body: { provider: 'openai', api_key: 'sk-test-llm' },
+    });
+    restoreFetch = mockFetch((url) => {
+      if (url.includes('/embeddings'))
+        return Response.json({ data: [{ index: 0, embedding: new Array(1536).fill(1) }] });
+      if (url.includes('/chat/completions'))
+        return new Response('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n');
+      return undefined;
+    });
+    const res = await get(`/api/v1/stream/${convId}/${msgId}`, { token: user.token });
+    const events = parseSSE(await res.text());
+    expect(events.map((e) => e.event)).toContain('error');
+    expect(events.map((e) => e.event)).not.toContain('done');
+    expect(
+      await getDb().select().from(messages).where(eq(messages.in_reply_to, msgId)),
+    ).toHaveLength(0);
+  });
+
   test('tool_result event carries the tool output, not the tool name', async () => {
     const convId = await seedConversation(user.id);
     const msgId = await seedMessage(convId, user.id);

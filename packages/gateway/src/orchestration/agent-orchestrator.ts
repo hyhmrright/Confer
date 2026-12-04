@@ -259,6 +259,7 @@ async function runAgentWithTools(
   for (let round = 0; round < 5; round++) {
     const pendingToolCalls: Array<{ id: string; name: string; arguments: string }> = [];
     let turnContent = '';
+    let completed = false;
     spend.rounds++;
 
     for await (const event of provider.stream(agentMessages, llmOptions)) {
@@ -274,6 +275,7 @@ async function runAgentWithTools(
           if (event.tool_call) pendingToolCalls.push(event.tool_call);
           break;
         case 'done':
+          completed = true;
           // Summed across rounds, because a tool loop is several model calls
           // and the owner pays for the prompt again on each one — the round
           // count beside it is what makes a large number explicable.
@@ -282,6 +284,7 @@ async function runAgentWithTools(
       }
     }
 
+    if (!completed) throw new Error('Model stream ended before its completion event');
     if (pendingToolCalls.length === 0) break;
 
     // Append assistant turn with tool_calls in proper format

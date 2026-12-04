@@ -85,6 +85,11 @@ services:
       context: .
       dockerfile: infra/gateway.Dockerfile
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     # A local model runtime (Ollama, LM Studio) listens on the owner's own
     # machine, and the gateway is what dials it — both to chat and to list the
     # models the settings UI offers. Docker Desktop resolves this name on its
@@ -135,6 +140,11 @@ services:
       context: .
       dockerfile: infra/client.Dockerfile
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     ports:
       - "${EXPOSE_PORT:-80}:80"
     depends_on:

@@ -7,6 +7,7 @@ type MessageHandler = (data: unknown) => void;
 // opened with expires (`WS_TOKEN_EXPIRED` in gateway/src/ws/handler.ts).
 const TOKEN_EXPIRED = 4001;
 
+let connectionGeneration = 0;
 let socket: WebSocket | null = null;
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 const handlers = new Map<string, Set<MessageHandler>>();
@@ -54,9 +55,14 @@ export function connectWs(): void {
     socket = null;
     // Retrying with the token just refused would be refused again. Renew it
     // instead: a successful refresh reconnects through onTokenRefreshed, which
-    // ChatLayout points at reconnectWs, and a failed one ends the session.
+    // ChatLayout points at reconnectWs, and transient failures can retry while this connection is wanted.
     if (event.code === TOKEN_EXPIRED) {
-      void refreshSession();
+      const generation = connectionGeneration;
+      void refreshSession().then((ok) => {
+        if (!ok && generation === connectionGeneration && getToken() === token) {
+          reconnectTimer = setTimeout(connectWs, 3000);
+        }
+      });
       return;
     }
     reconnectTimer = setTimeout(connectWs, 3000);
@@ -66,6 +72,7 @@ export function connectWs(): void {
 // Cancel any pending retry and close the current socket without letting its
 // onclose schedule a new one.
 function closeSocket(): void {
+  connectionGeneration++;
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;

@@ -12,6 +12,15 @@
 # the caller's arguments (default: gateway client).
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
+# Serialize tag changes made by deploy and rollback from this checkout. The
+# open description belongs to the shell until it exits, including on failure.
+exec 9<infra/compose-images.sh
+python3 -c 'import fcntl, sys
+try:
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    sys.exit("another deployment or rollback is already running")'
+
 COMPOSE=docker-compose.prod.yml
 
 # shellcheck disable=SC2034  # read by the sourcing script, not here

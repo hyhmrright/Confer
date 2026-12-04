@@ -408,3 +408,11 @@ describe('stream token usage', () => {
     expect(events.at(-1)).toEqual({ type: 'done' });
   });
 });
+
+test('rejects EOF before the protocol completion event', async () => {
+  mockFetch(() => new Response('data: {}\n\n'));
+  const provider = new OpenAICompatibleProvider('test', 'key', 'https://api.test', 'model');
+  await expect(Array.fromAsync(provider.stream([], { model: 'fixture' }))).rejects.toThrow(
+    'completion event',
+  );
+});

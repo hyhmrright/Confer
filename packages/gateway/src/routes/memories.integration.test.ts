@@ -3,7 +3,12 @@ import { newId } from '@confer/shared';
 import { getDb } from '../db/connection.js';
 import { agentMemories } from '../db/schema.js';
 import { VECTOR_SIZE } from '../lib/embedding.js';
-import { ensureMemoryCollection, searchMemories, upsertMemory } from '../lib/memory-store.js';
+import {
+  ensureMemoryCollection,
+  searchLiveMemories,
+  searchMemories,
+  upsertMemory,
+} from '../lib/memory-store.js';
 import {
   del,
   get,
@@ -87,10 +92,34 @@ describe('memories', () => {
     });
     expect(await searchMemories(vector, user.id, 5, 0.3)).toHaveLength(1);
 
+    const restore = mockFetch((url) =>
+      url.includes('/points/delete') ? new Response('', { status: 503 }) : undefined,
+    );
+    try {
+      expect((await del(`${BASE}/${id}`, { token: user.token })).status).toBe(503);
+      expect(
+        (await (await get(BASE, { token: user.token })).json()).memories.map(
+          (m: { id: string }) => m.id,
+        ),
+      ).toContain(id);
+    } finally {
+      restore();
+    }
+
     const removed = await del(`${BASE}/${id}`, { token: user.token });
     expect(removed.status).toBe(200);
 
     expect(await searchMemories(vector, user.id, 5, 0.3)).toHaveLength(0);
+    // A historical orphan must also be invisible to recall.
+    await upsertMemory({
+      memoryId: id,
+      userId: user.id,
+      text: 'Fact',
+      vector,
+      provider: 'openai',
+      source: 'auto',
+    });
+    expect(await searchLiveMemories(vector, user.id)).toEqual([]);
   });
 });
 

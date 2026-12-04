@@ -472,3 +472,5 @@ await server.connect(transport);
 ```
 
 **与愿景的差距（后续）**：OAuth 绑定、vendor specialist 长期记忆 / `.claude/peers/` 沉淀、pre/post-flight review、权威优先级仍为 backlog；当前身份为单一配置用户、回复用长轮询、待批权限暂以 `pending` 呈现。
+
+投递失败且网关已记录消息时，单次及批量咨询均返回 `failed`、`conversationId` 和 `messageId`，可凭这两个 ID 查找失败记录。

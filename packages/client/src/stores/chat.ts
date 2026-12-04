@@ -147,6 +147,8 @@ function normalizeMessage(apiMsg: Message & { citations_json?: unknown }): Messa
 // A view has an identity beyond its conversation id: A → B → A must not
 // revive requests or streams belonging to the first visit to A.
 let conversationView = 0;
+let listRequest = 0;
+let accountGeneration = 0;
 
 export const useChatStore = create<ChatState>((set, get) => ({
   conversations: [],
@@ -163,12 +165,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
   showArchived: false,
 
   loadConversations: async () => {
+    const request = ++listRequest;
     const shelf = get().showArchived;
     const data = await api.get<{ conversations: Conversation[] }>(
       shelf ? '/conversations?archived=1' : '/conversations',
     );
     // A reply for the other shelf, if the owner switched while it was in flight.
-    if (get().showArchived === shelf) set({ conversations: data.conversations });
+    if (request === listRequest && get().showArchived === shelf)
+      set({ conversations: data.conversations });
   },
 
   setShowArchived: async (show) => {
@@ -177,7 +181,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   renameConversation: async (id, name) => {
+    const account = accountGeneration;
     const data = await api.patch<{ conversation: Conversation }>(`/conversations/${id}`, { name });
+    if (account !== accountGeneration) return;
     set((s) => ({
       conversations: s.conversations.map((c) =>
         c.id === id ? { ...c, name: data.conversation.name } : c,
@@ -187,7 +193,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   // Either way the thread leaves the shelf on screen; it is on the other one now.
   setArchived: async (id, archived) => {
+    const account = accountGeneration;
     await api.patch(`/conversations/${id}`, { archived });
+    if (account !== accountGeneration) return;
     set((s) => ({ conversations: s.conversations.filter((c) => c.id !== id) }));
   },
 
@@ -291,17 +299,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
   // it opened a thread with that contact; it never did. Reaching a peer goes
   // through the consult routes, which derive their own thread per (user, peer).
   createConversation: async (name) => {
+    const account = accountGeneration;
     const autoName = name ?? formatShortDateTime(new Date());
     const data = await api.post<{ conversation: Conversation }>('/conversations', {
       type: 'direct_user_agent',
       name: autoName,
     });
+    if (account !== accountGeneration) throw new DOMException('Session changed', 'AbortError');
     set((s) => ({ conversations: [data.conversation, ...s.conversations] }));
     return data.conversation.id;
   },
 
   deleteConversation: async (id) => {
+    const account = accountGeneration;
     await api.delete(`/conversations/${id}`);
+    if (account !== accountGeneration) return;
     const key = currentCacheKey(id);
     if (key) void removeMessageCache(key);
     set((s) => {
@@ -317,6 +329,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendMessage: async (content, attachments = []) => {
+    const account = accountGeneration;
     const { activeConversationId } = get();
     if (!activeConversationId) return;
 
@@ -334,6 +347,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       { content, content_type: 'text', via: 'web', attachment_ids: attachments.map((a) => a.id) },
     );
 
+    if (account !== accountGeneration) return;
     const { user } = useAuthStore.getState();
     const userMsg: Message = {
       id: data.id,
@@ -362,10 +376,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const res = await fetch(`${gatewayOrigin()}${data.stream_url}`, {
         headers: { Authorization: `Bearer ${getToken() ?? ''}` },
       });
-      if (!res.ok || !res.body) {
-        setCurrent({ streaming: false, agentStatus: null });
-        return;
-      }
+      if (!res.ok || !res.body) throw new Error('stream_unavailable');
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -373,9 +384,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       let fullContent = '';
       const citations: Citation[] = [];
 
-      const finalizeAgent = (messageId?: string) => {
+      const finalizeAgent = (messageId: string) => {
         const agentMsg: Message = {
-          id: messageId ?? crypto.randomUUID(),
+          id: messageId,
           conversation_id: activeConversationId,
           sender_type: 'own_agent',
           sender_id: '',
@@ -452,20 +463,41 @@ export const useChatStore = create<ChatState>((set, get) => ({
               return;
             }
 
-            if (event.finish_reason || event.message_id) {
+            if (typeof event.message_id === 'string' && event.message_id) {
               finalizeAgent(event.message_id);
+              return;
             }
           } catch {
             // skip malformed events
           }
         }
       }
-
-      if (get().streaming) {
-        finalizeAgent();
-      }
     } catch {
-      setCurrent({ streaming: false, streamContent: '', agentStatus: null });
+      // A transport error, like EOF without a terminal frame, has no reply id.
+    }
+    if (conversationView !== view || get().activeConversationId !== activeConversationId) return;
+    setCurrent({
+      streaming: false,
+      streamContent: '',
+      streamCitations: [],
+      agentStatus: streamErrorText('turn_failed'),
+    });
+    try {
+      // Read history rather than restarting the model. Merge only this reply so
+      // a late history response cannot overwrite newer WebSocket messages.
+      const page = await api.get<MessagePage>(
+        `/conversations/${activeConversationId}/messages?limit=${INITIAL_MESSAGE_LIMIT}`,
+      );
+      const reply = page.messages.find((msg) => msg.in_reply_to === data.id);
+      if (reply)
+        setCurrent((s) => ({
+          messages: s.messages.some((msg) => msg.id === reply.id)
+            ? s.messages
+            : [...s.messages, normalizeMessage(reply)],
+          agentStatus: null,
+        }));
+    } catch {
+      // The socket or the next history load can still deliver the durable reply.
     }
   },
 
@@ -513,8 +545,12 @@ useChatStore.subscribe((state, previous) => {
 useAuthStore.subscribe((state, previous) => {
   if (state.user?.id === previous.user?.id) return;
   ++conversationView;
+  ++listRequest;
+  ++accountGeneration;
   useChatStore.setState({
     conversations: [],
+    activeConversationName: undefined,
+    showArchived: false,
     activeConversationId: null,
     messages: [],
     messagesLoading: false,

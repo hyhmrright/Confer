@@ -78,6 +78,45 @@ describe('chat store', () => {
     expect(useChatStore.getState().conversations).toEqual(conversations as never);
   });
 
+  test('an old account list cannot replace the new account list', async () => {
+    const pending = Promise.withResolvers<unknown>();
+    get.mockReturnValueOnce(pending.promise);
+    const first = useChatStore.getState().loadConversations();
+    useAuthStore.setState({ user: { id: 'b', username: 'b', did: 'did:web:b' } });
+    get.mockResolvedValueOnce({ conversations: [{ id: 'new' }] });
+    await useChatStore.getState().loadConversations();
+    pending.resolve({ conversations: [{ id: 'old' }] });
+    await first;
+    expect(useChatStore.getState().conversations.map((c) => c.id)).toEqual(['new']);
+  });
+
+  test.each([true, false])(
+    'EOF reconciles only a persisted reply (persisted=%s)',
+    async (persisted) => {
+      const original = globalThis.fetch;
+      globalThis.fetch = mock(
+        async () => new Response('data: {"text":"partial"}\n\n'),
+      ) as unknown as typeof fetch;
+      try {
+        useChatStore.setState({ activeConversationId: 'c1' });
+        post.mockResolvedValueOnce({ id: 'u1', stream_url: '/stream' });
+        get.mockResolvedValueOnce({
+          messages: persisted
+            ? [makeMessage({ id: 'confirmed', in_reply_to: 'u1', content: 'complete' })]
+            : [],
+        });
+        await useChatStore.getState().sendMessage('question');
+        const state = useChatStore.getState();
+        expect(state.streaming).toBe(false);
+        expect(state.messages.map((msg) => msg.content)).toEqual(
+          persisted ? ['question', 'complete'] : ['question'],
+        );
+      } finally {
+        globalThis.fetch = original;
+      }
+    },
+  );
+
   test('selectConversation loads messages and resets stream state', async () => {
     const messages = [makeMessage()];
     get.mockResolvedValueOnce({ messages });

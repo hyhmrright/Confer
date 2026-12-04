@@ -1,3 +1,6 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import { getDb } from '../db/connection.js';
+import { agentMemories } from '../db/schema.js';
 import { type EmbeddingProvider, providerModel } from './embedding.js';
 import { toUUID } from './qdrant.js';
 import {
@@ -92,6 +95,33 @@ export async function searchMemories(
       score: r.score,
       source: asMemorySource(r.payload.source),
     }));
+}
+
+// Older gateways acknowledged some deletions while their vectors survived.
+// Only live, owner-scoped rows may contribute text to prompts or deduplication.
+export async function searchLiveMemories(
+  vector: number[],
+  userId: string,
+  topK = 5,
+  minScore = 0.3,
+  provider?: EmbeddingProvider,
+): Promise<MemoryHit[]> {
+  const hits = await searchMemories(vector, userId, topK, minScore, provider);
+  if (!hits.length) return [];
+  const rows = await getDb()
+    .select({ id: agentMemories.id, content: agentMemories.content })
+    .from(agentMemories)
+    .where(
+      and(
+        eq(agentMemories.user_id, userId),
+        inArray(
+          agentMemories.id,
+          hits.map((hit) => hit.memoryId),
+        ),
+      ),
+    );
+  const live = new Map(rows.map((row) => [row.id, row.content]));
+  return hits.filter((hit) => live.get(hit.memoryId) === hit.text);
 }
 
 // Delete one memory by id (memoryId required), or all of a user's memories

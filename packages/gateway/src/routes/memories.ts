@@ -63,19 +63,19 @@ memoriesRoutes.post('/', async (c) => {
   const { vector, provider } = await embedMemory(user.sub, body.content);
 
   const memoryId = newId();
-  const [row] = await db
-    .insert(agentMemories)
-    .values({
-      id: memoryId,
-      user_id: user.sub,
-      title: body.title,
-      content: body.content,
-      tags: body.tags ?? [],
-      pinned: body.pinned ?? false,
-    })
-    .returning();
+  const row = await db.transaction(async (tx) => {
+    const [inserted] = await tx
+      .insert(agentMemories)
+      .values({
+        id: memoryId,
+        user_id: user.sub,
+        title: body.title,
+        content: body.content,
+        tags: body.tags ?? [],
+        pinned: body.pinned ?? false,
+      })
+      .returning();
 
-  try {
     await upsertMemory({
       memoryId,
       userId: user.sub,
@@ -84,13 +84,8 @@ memoriesRoutes.post('/', async (c) => {
       provider,
       source: 'manual',
     });
-  } catch (err) {
-    // Undo the row rather than keep an unrecallable one. The reverse orphan (a
-    // vector with no row) would be worse: recall reads its text from the
-    // payload, so it would answer from a memory the owner cannot see or delete.
-    await db.delete(agentMemories).where(eq(agentMemories.id, memoryId));
-    throw err;
-  }
+    return inserted;
+  });
 
   return c.json({ memory: row }, 201);
 });
@@ -102,38 +97,27 @@ memoriesRoutes.patch('/:id', async (c) => {
   const body = updateSchema.parse(await c.req.json());
   const owned = and(eq(agentMemories.id, id), eq(agentMemories.user_id, user.sub));
 
-  // Editing the text without re-indexing leaves recall answering from the old
-  // wording — the one the owner just corrected. Re-index first: if the row
-  // update then fails the request errors and they retry, whereas the reverse
-  // order fails silently on an otherwise successful edit.
-  if (body.content !== undefined) {
-    const [existing] = await db
-      .select({ id: agentMemories.id, source: agentMemories.source })
-      .from(agentMemories)
-      .where(owned);
-    if (!existing) throw new AppError('not_found', 'Memory not found', 404);
-
-    const { vector, provider } = await embedMemory(user.sub, body.content);
-    // Carry the row's own source across: an edit rewrites the payload wholesale,
-    // and stamping 'manual' here would relabel an auto- or peer-derived memory
-    // in Qdrant while the row it mirrors still says otherwise.
-    await upsertMemory({
-      memoryId: id,
-      userId: user.sub,
-      text: body.content,
-      vector,
-      provider,
-      source: asMemorySource(existing.source) ?? 'manual',
-    });
-  }
-
-  const [row] = await db
-    .update(agentMemories)
-    .set({ ...body, updated_at: new Date() })
-    .where(owned)
-    .returning();
-
-  if (!row) throw new AppError('not_found', 'Memory not found', 404);
+  const row = await db.transaction(async (tx) => {
+    const [updated] = await tx
+      .update(agentMemories)
+      .set({ ...body, updated_at: new Date() })
+      .where(owned)
+      .returning();
+    if (!updated) throw new AppError('not_found', 'Memory not found', 404);
+    // Holding the row lock through indexing orders concurrent edits and deletes.
+    if (body.content !== undefined) {
+      const { vector, provider } = await embedMemory(user.sub, body.content);
+      await upsertMemory({
+        memoryId: id,
+        userId: user.sub,
+        text: body.content,
+        vector,
+        provider,
+        source: asMemorySource(updated.source) ?? 'manual',
+      });
+    }
+    return updated;
+  });
   return c.json({ memory: row });
 });
 
@@ -142,21 +126,20 @@ memoriesRoutes.delete('/:id', async (c) => {
   const db = getDb();
   const id = c.req.param('id');
 
-  const deleted = await db
-    .delete(agentMemories)
-    .where(and(eq(agentMemories.id, id), eq(agentMemories.user_id, user.sub)))
-    .returning({ id: agentMemories.id });
-
-  if (!deleted.length) throw new AppError('not_found', 'Memory not found', 404);
-
-  // Also drop the Qdrant vector so a deleted memory can't be recalled. Best-effort:
-  // a Qdrant hiccup must not fail an otherwise-successful delete (the orphaned
-  // vector is filtered by user_id and can be reconciled later).
-  try {
-    await deleteMemory(user.sub, id);
-  } catch (err) {
-    console.error(`Failed to delete Qdrant vector for memory ${id}:`, err);
-  }
+  await db.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(agentMemories)
+      .where(and(eq(agentMemories.id, id), eq(agentMemories.user_id, user.sub)))
+      .returning({ id: agentMemories.id });
+    if (!deleted.length) throw new AppError('not_found', 'Memory not found', 404);
+    // Roll back the row deletion if Qdrant cannot confirm the delete. Repeating
+    // the vector deletion is safe even if only the first response was lost.
+    try {
+      await deleteMemory(user.sub, id);
+    } catch {
+      throw new AppError('memory_delete_unavailable', 'Could not finish deleting memory', 503);
+    }
+  });
 
   return c.json({ ok: true });
 });

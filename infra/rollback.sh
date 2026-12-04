@@ -2,7 +2,7 @@
 #
 # Roll services back to the image the last deploy replaced.
 #
-# infra/deploy.sh tags the outgoing image :previous before overwriting :latest.
+# infra/deploy.sh promotes the outgoing image to :previous after a healthy deploy.
 # This points :latest back at it and recreates the containers.
 #
 # THIS ROLLS BACK CODE ONLY. Migrations are forward-only — if the deploy you are
@@ -44,5 +44,13 @@ for svc in "${SERVICES[@]}"; do
   echo "$svc -> $(id_of "$img" | cut -c8-19)"
 done
 
-docker compose -f "$COMPOSE" up -d --force-recreate "${SERVICES[@]}"
+docker compose -f "$COMPOSE" up -d --wait --wait-timeout 120 --force-recreate "${SERVICES[@]}"
+# An explicit rollback supersedes any interrupted deployment.
+for svc in "${SERVICES[@]}"; do
+  img=$(image_of "$svc")
+  pending="${img%:*}:deploy-base"
+  if docker image inspect "$pending" >/dev/null 2>&1; then
+    docker image rm "$pending" >/dev/null
+  fi
+done
 docker compose -f "$COMPOSE" ps --format 'table {{.Service}}\t{{.Status}}'
