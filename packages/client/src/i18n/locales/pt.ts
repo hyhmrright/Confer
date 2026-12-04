@@ -284,6 +284,8 @@ export const pt: Resources = {
     configSaveError: 'Falha ao salvar, tente de novo',
   },
   conversations: {
+    unreadOnly: 'Somente não lidas',
+    noUnread: 'Nenhuma conversa não lida',
     actions: 'Ações para {{title}}',
     title: 'Conversas',
     new: 'Nova conversa',
@@ -401,6 +403,9 @@ export const pt: Resources = {
     policySaveFailed: 'Falha ao salvar a política',
   },
   memory: {
+    saveMessage: 'Salvar na memória',
+    saved: 'Memória salva',
+    noMatches: 'Nenhuma memória correspondente',
     title: 'Memória',
     searchPlaceholder: 'Buscar nas memórias...',
     titlePlaceholder: 'Título',

@@ -277,6 +277,8 @@ export const bn: Resources = {
     configSaveError: 'সংরক্ষণ ব্যর্থ, আবার চেষ্টা করুন',
   },
   conversations: {
+    unreadOnly: 'শুধু অপঠিত',
+    noUnread: 'কোনো অপঠিত কথোপকথন নেই',
     actions: '{{title}} এর বিকল্প',
     title: 'কথোপকথন',
     new: 'নতুন কথোপকথন',
@@ -391,6 +393,9 @@ export const bn: Resources = {
     policySaveFailed: 'নীতি সংরক্ষণ ব্যর্থ',
   },
   memory: {
+    saveMessage: 'স্মৃতিতে রাখুন',
+    saved: 'স্মৃতিতে রাখা হয়েছে',
+    noMatches: 'কোনো মিল পাওয়া যায়নি',
     title: 'স্মৃতি',
     searchPlaceholder: 'স্মৃতির মধ্যে খুঁজুন...',
     titlePlaceholder: 'শিরোনাম',

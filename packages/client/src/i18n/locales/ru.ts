@@ -293,6 +293,8 @@ export const ru: Resources = {
     configSaveError: 'Не удалось сохранить, попробуйте ещё раз',
   },
   conversations: {
+    unreadOnly: 'Только непрочитанные',
+    noUnread: 'Нет непрочитанных бесед',
     actions: 'Действия с «{{title}}»',
     title: 'Диалоги',
     new: 'Новый диалог',
@@ -409,6 +411,9 @@ export const ru: Resources = {
     policySaveFailed: 'Не удалось сохранить политику',
   },
   memory: {
+    saveMessage: 'Сохранить в памяти',
+    saved: 'Сохранено в памяти',
+    noMatches: 'Подходящих записей нет',
     title: 'Память',
     searchPlaceholder: 'Поиск по памяти...',
     titlePlaceholder: 'Заголовок',

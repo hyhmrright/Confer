@@ -273,6 +273,8 @@ export const zh = {
     configSaveError: '保存失败，请重试',
   },
   conversations: {
+    unreadOnly: '只看未读',
+    noUnread: '没有未读会话',
     actions: '管理「{{title}}」',
     title: '对话',
     new: '新对话',
@@ -387,6 +389,9 @@ export const zh = {
     policySaveFailed: '策略保存失败',
   },
   memory: {
+    saveMessage: '存入长期记忆',
+    saved: '已存入长期记忆',
+    noMatches: '没有符合条件的记忆',
     title: '记忆',
     searchPlaceholder: '搜索记忆...',
     titlePlaceholder: '标题',

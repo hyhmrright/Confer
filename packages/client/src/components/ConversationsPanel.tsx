@@ -27,8 +27,13 @@ export function ConversationsPanel({ onNavigate }: { onNavigate?: () => void }) 
   const setShowArchived = useChatStore((s) => s.setShowArchived);
   const selectConversation = useChatStore((s) => s.selectConversation);
 
-  const filtered = conversations.filter((c) =>
-    (c.name ?? '').toLowerCase().includes(query.toLowerCase()),
+  const activeId = useChatStore((s) => s.activeConversationId);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const showUnread = unreadOnly && !showArchived && !query.trim();
+  const filtered = conversations.filter(
+    (c) =>
+      (!showUnread || (c.id !== activeId && (c.unread_count ?? 0) > 0)) &&
+      (c.name ?? '').toLowerCase().includes(query.trim().toLowerCase()),
   );
   // Names are matched on the list in hand; message text only the server has.
   const { hits, searching } = useMessageSearch(query);
@@ -53,12 +58,26 @@ export function ConversationsPanel({ onNavigate }: { onNavigate?: () => void }) 
         placeholder={t('conversations.searchPlaceholder')}
       />
 
+      {!showArchived && !query.trim() && (
+        <label className="flex items-center gap-2 px-4 py-2 text-xs text-ink-secondary">
+          <input
+            type="checkbox"
+            checked={unreadOnly}
+            onChange={(e) => setUnreadOnly(e.target.checked)}
+          />
+          {t('conversations.unreadOnly')}
+        </label>
+      )}
       {/* List */}
       <div className="flex-1 overflow-y-auto scrollbar-thin">
         {filtered.length === 0 && !query.trim() ? (
           <div className="flex flex-col items-center justify-center h-full py-12 text-ink-muted">
             <p className="text-xs">
-              {showArchived ? t('conversations.archivedEmpty') : t('conversations.empty')}
+              {showUnread
+                ? t('conversations.noUnread')
+                : showArchived
+                  ? t('conversations.archivedEmpty')
+                  : t('conversations.empty')}
             </p>
           </div>
         ) : (

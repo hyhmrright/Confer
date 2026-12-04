@@ -285,6 +285,8 @@ export const en: Resources = {
     configSaveError: 'Failed to save, please retry',
   },
   conversations: {
+    unreadOnly: 'Unread only',
+    noUnread: 'No unread conversations',
     actions: 'Actions for {{title}}',
     title: 'Conversations',
     new: 'New chat',
@@ -401,6 +403,9 @@ export const en: Resources = {
     policySaveFailed: 'Failed to save policy',
   },
   memory: {
+    saveMessage: 'Save to memory',
+    saved: 'Memory saved',
+    noMatches: 'No matching memories',
     title: 'Memory',
     searchPlaceholder: 'Search memories...',
     titlePlaceholder: 'Title',

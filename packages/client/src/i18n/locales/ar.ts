@@ -295,6 +295,8 @@ export const ar: Resources = {
     configSaveError: 'فشل الحفظ، يرجى إعادة المحاولة',
   },
   conversations: {
+    unreadOnly: 'غير المقروءة فقط',
+    noUnread: 'لا توجد محادثات غير مقروءة',
     actions: 'إجراءات {{title}}',
     title: 'المحادثات',
     new: 'محادثة جديدة',
@@ -410,6 +412,9 @@ export const ar: Resources = {
     policySaveFailed: 'فشل حفظ السياسة',
   },
   memory: {
+    saveMessage: 'حفظ في الذاكرة',
+    saved: 'تم الحفظ في الذاكرة',
+    noMatches: 'لا توجد ذكريات مطابقة',
     title: 'الذاكرة',
     searchPlaceholder: 'ابحث في الذكريات...',
     titlePlaceholder: 'العنوان',

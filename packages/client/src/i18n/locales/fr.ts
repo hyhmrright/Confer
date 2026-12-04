@@ -290,6 +290,8 @@ export const fr: Resources = {
     configSaveError: "Échec de l'enregistrement, veuillez réessayer",
   },
   conversations: {
+    unreadOnly: 'Non lues uniquement',
+    noUnread: 'Aucune conversation non lue',
     actions: 'Actions pour {{title}}',
     title: 'Conversations',
     new: 'Nouvelle conversation',
@@ -408,6 +410,9 @@ export const fr: Resources = {
     policySaveFailed: "Échec de l'enregistrement de la politique",
   },
   memory: {
+    saveMessage: 'Enregistrer en mémoire',
+    saved: 'Souvenir enregistré',
+    noMatches: 'Aucun souvenir correspondant',
     title: 'Mémoire',
     searchPlaceholder: 'Rechercher dans la mémoire...',
     titlePlaceholder: 'Titre',

@@ -279,6 +279,8 @@ export const hi: Resources = {
     configSaveError: 'सहेजना विफल, कृपया फिर कोशिश करें',
   },
   conversations: {
+    unreadOnly: 'केवल अपठित',
+    noUnread: 'कोई अपठित बातचीत नहीं है',
     actions: '{{title}} के विकल्प',
     title: 'बातचीत',
     new: 'नई बातचीत',
@@ -393,6 +395,9 @@ export const hi: Resources = {
     policySaveFailed: 'नीति सहेजना विफल',
   },
   memory: {
+    saveMessage: 'स्मृति में सहेजें',
+    saved: 'स्मृति सहेजी गई',
+    noMatches: 'कोई मेल खाती स्मृति नहीं मिली',
     title: 'स्मृति',
     searchPlaceholder: 'स्मृतियों में खोजें...',
     titlePlaceholder: 'शीर्षक',

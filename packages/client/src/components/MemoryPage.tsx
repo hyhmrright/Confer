@@ -2,13 +2,12 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '../lib/api.js';
 import { formatShortDateTime } from '../lib/format-date.js';
-import { INPUT_CLS } from '../lib/styles.js';
 import { useMemoriesStore } from '../stores/memories.js';
+import { CreateMemoryForm } from './CreateMemoryForm.js';
 import { EmptyState } from './EmptyState.js';
 import { Trash } from './Icons.js';
 import { LoadingDots } from './LoadingDots.js';
 import { MemoryEditor } from './MemoryEditor.js';
-import { PanelForm } from './PanelForm.js';
 import { PanelHeader } from './PanelHeader.js';
 import { SearchField } from './SearchField.js';
 
@@ -17,16 +16,11 @@ export function MemoryPage() {
   const memories = useMemoriesStore((s) => s.memories);
   const loading = useMemoriesStore((s) => s.loading);
   const loadMemories = useMemoriesStore((s) => s.loadMemories);
-  const createMemory = useMemoriesStore((s) => s.createMemory);
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   const updateMemory = useMemoriesStore((s) => s.updateMemory);
   const deleteMemory = useMemoriesStore((s) => s.deleteMemory);
   const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newContent, setNewContent] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,36 +29,10 @@ export function MemoryPage() {
 
   const filtered = memories.filter(
     (m) =>
-      m.title.toLowerCase().includes(query.toLowerCase()) ||
-      m.content.toLowerCase().includes(query.toLowerCase()),
+      (!pinnedOnly || m.pinned) &&
+      (m.title.toLowerCase().includes(query.toLowerCase()) ||
+        m.content.toLowerCase().includes(query.toLowerCase())),
   );
-
-  const handleCreate = async () => {
-    if (!newTitle.trim() || !newContent.trim()) return;
-    setSaving(true);
-    setNotice(null);
-    setSaveError(null);
-    try {
-      await createMemory(newTitle.trim(), newContent.trim());
-      setNewTitle('');
-      setNewContent('');
-      setShowForm(false);
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : undefined;
-      if (code === 'memory_index_unavailable') {
-        setNewTitle('');
-        setNewContent('');
-        setShowForm(false);
-        setNotice(t('memory.changeQueued'));
-        return;
-      }
-      setSaveError(
-        code === 'embedding_unavailable' ? t('memory.noEmbedding') : t('memory.saveFailed'),
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -80,34 +48,25 @@ export function MemoryPage() {
         placeholder={t('memory.searchPlaceholder')}
       />
 
+      <label className="flex items-center gap-2 px-4 py-2 text-xs text-ink-secondary">
+        <input
+          type="checkbox"
+          checked={pinnedOnly}
+          onChange={(e) => setPinnedOnly(e.target.checked)}
+        />
+        {t('memory.pinned')}
+      </label>
       {notice && <p role="status">{notice}</p>}
 
       {/* New memory form */}
       {showForm && (
-        <PanelForm
-          error={saveError}
-          onCancel={() => {
+        <CreateMemoryForm
+          onCancel={() => setShowForm(false)}
+          onSaved={(queued) => {
             setShowForm(false);
-            setSaveError(null);
+            setNotice(t(queued ? 'memory.changeQueued' : 'memory.saved'));
           }}
-          onSubmit={handleCreate}
-          submitDisabled={saving || !newTitle.trim() || !newContent.trim()}
-          submitLabel={saving ? t('common.saving') : t('common.save')}
-        >
-          <input
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            placeholder={t('memory.titlePlaceholder')}
-            className={INPUT_CLS}
-          />
-          <textarea
-            value={newContent}
-            onChange={(e) => setNewContent(e.target.value)}
-            placeholder={t('memory.contentPlaceholder')}
-            rows={3}
-            className={`${INPUT_CLS} resize-none`}
-          />
-        </PanelForm>
+        />
       )}
 
       {/* Memory list */}
@@ -117,7 +76,10 @@ export function MemoryPage() {
             <LoadingDots />
           </div>
         ) : filtered.length === 0 ? (
-          <EmptyState title={t('memory.empty')} hint={t('memory.emptyHint')} />
+          <EmptyState
+            title={t(query || pinnedOnly ? 'memory.noMatches' : 'memory.empty')}
+            hint={query || pinnedOnly ? undefined : t('memory.emptyHint')}
+          />
         ) : (
           filtered.map((mem) => (
             <div

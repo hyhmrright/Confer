@@ -59,6 +59,16 @@ describe('ConversationsPanel', () => {
     expect(screen.queryByRole('status', { name: '3 unread' })).toBeNull();
   });
 
+  test('filters out the open conversation and restores it when the filter is cleared', () => {
+    render(<ConversationsPanel />);
+    const filter = screen.getByRole('checkbox', { name: 'Unread only' });
+    fireEvent.click(filter);
+    expect(screen.queryByText('Open one')).toBeNull();
+    expect(screen.getByText('Vendor thread')).toBeDefined();
+    fireEvent.click(filter);
+    expect(screen.getByText('Open one')).toBeDefined();
+  });
+
   test('renames inline: Enter saves the trimmed name, Escape abandons it', async () => {
     render(<ConversationsPanel />);
     const actions = screen.getByRole('button', { name: 'Actions for Vendor thread' });

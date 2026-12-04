@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { ApiError } from '../lib/api.js';
 import { stubApiMethods } from '../test/api-methods.js';
@@ -123,6 +123,35 @@ describe('authenticated screens mount', () => {
   test('MemoryPage renders its empty state without throwing', async () => {
     wrap(<MemoryPage />);
     await waitFor(() => expect(document.body.textContent?.length ?? 0).toBeGreaterThan(0));
+  });
+
+  test('combines the pinned memory filter with text search', async () => {
+    const { useMemoriesStore } = await import('../stores/memories.js');
+    wrap(<MemoryPage />);
+    await screen.findByText(i18n.t('memory.empty'));
+    const memory = {
+      id: 'm1',
+      user_id: 'u1',
+      title: 'Release',
+      content: 'Build checklist',
+      pinned: true,
+      tags: [],
+      source: 'manual' as const,
+      created_at: '',
+      updated_at: '',
+    };
+    act(() =>
+      useMemoriesStore.setState({
+        memories: [memory, { ...memory, id: 'm2', title: 'Backlog', pinned: false }],
+      }),
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('memory.pinned') }));
+    expect(screen.queryByText('Backlog')).toBeNull();
+    expect(screen.getByText('Release')).toBeDefined();
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('memory.searchPlaceholder')), {
+      target: { value: 'other' },
+    });
+    expect(screen.getByText(i18n.t('memory.noMatches'))).toBeDefined();
   });
 
   // The server refuses a memory it cannot embed, because an unindexed one is

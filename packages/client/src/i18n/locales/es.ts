@@ -284,6 +284,8 @@ export const es: Resources = {
     configSaveError: 'Error al guardar, inténtalo de nuevo',
   },
   conversations: {
+    unreadOnly: 'Solo sin leer',
+    noUnread: 'No hay conversaciones sin leer',
     actions: 'Acciones para {{title}}',
     title: 'Conversaciones',
     new: 'Nueva conversación',
@@ -400,6 +402,9 @@ export const es: Resources = {
     policySaveFailed: 'Error al guardar la política',
   },
   memory: {
+    saveMessage: 'Guardar en memoria',
+    saved: 'Recuerdo guardado',
+    noMatches: 'No hay recuerdos coincidentes',
     title: 'Memoria',
     searchPlaceholder: 'Buscar en la memoria...',
     titlePlaceholder: 'Título',

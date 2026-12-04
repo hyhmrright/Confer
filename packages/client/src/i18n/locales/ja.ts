@@ -284,6 +284,8 @@ export const ja: Resources = {
     configSaveError: '保存に失敗しました。再試行してください',
   },
   conversations: {
+    unreadOnly: '未読のみ',
+    noUnread: '未読の会話はありません',
     actions: '「{{title}}」の操作',
     title: '会話',
     new: '新規会話',
@@ -400,6 +402,9 @@ export const ja: Resources = {
     policySaveFailed: 'ポリシーの保存に失敗しました',
   },
   memory: {
+    saveMessage: 'メモリに保存',
+    saved: 'メモリに保存しました',
+    noMatches: '一致するメモリはありません',
     title: 'メモリ',
     searchPlaceholder: 'メモリを検索...',
     titlePlaceholder: 'タイトル',

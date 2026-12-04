@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { stubApiMethods } from '../test/api-methods.js';
 
+const post = mock(async () => ({ memory: { id: 'saved-memory' } }));
 stubApiMethods({
-  post: mock(async () => ({})),
+  post,
   get: mock(async () => ({})),
   put: mock(async () => ({})),
 });
@@ -51,6 +52,23 @@ describe('MessageBubble markdown rendering', () => {
     render(<MessageBubble message={{ ...base, content: '```ts\nconst x = 1;\n```' }} />);
     const code = screen.getByText(/const x = 1;/);
     expect(code.closest('pre')).not.toBeNull();
+  });
+
+  test('reviews and edits a message before saving it to memory', async () => {
+    const { changeLanguage } = await import('../i18n/index.js');
+    await changeLanguage('en');
+    render(<MessageBubble message={{ ...base, content: 'Deployment checklist' }} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save to memory' }));
+    const body = screen.getByRole('textbox', { name: 'Content...' });
+    expect((body as HTMLTextAreaElement).value).toBe('Deployment checklist');
+    fireEvent.change(body, { target: { value: 'Deploy after review.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Memory saved');
+    expect(post).toHaveBeenCalledWith('/memories', {
+      title: 'Deployment checklist',
+      content: 'Deploy after review.',
+      tags: [],
+    });
   });
 
   test('tolerates null content without throwing', () => {

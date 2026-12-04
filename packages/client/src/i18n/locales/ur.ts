@@ -293,6 +293,8 @@ export const ur: Resources = {
     configSaveError: 'محفوظ کرنا ناکام، براہِ کرم دوبارہ کوشش کریں',
   },
   conversations: {
+    unreadOnly: 'صرف غیر پڑھی ہوئی',
+    noUnread: 'کوئی غیر پڑھی ہوئی گفتگو نہیں',
     actions: '{{title}} کے اختیارات',
     title: 'گفتگو',
     new: 'نئی گفتگو',
@@ -409,6 +411,9 @@ export const ur: Resources = {
     policySaveFailed: 'پالیسی محفوظ کرنا ناکام',
   },
   memory: {
+    saveMessage: 'یادداشت میں محفوظ کریں',
+    saved: 'یادداشت محفوظ ہو گئی',
+    noMatches: 'کوئی مماثل یادداشت نہیں',
     title: 'یادداشت',
     searchPlaceholder: 'یادداشتوں میں تلاش کریں...',
     titlePlaceholder: 'عنوان',
