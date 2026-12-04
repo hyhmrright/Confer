@@ -271,7 +271,7 @@ Deleting a knowledge base cascades to every document row and every vector in Qdr
 
 Every endpoint is scoped to `user.sub`: reaching for someone else's base or document returns `404` (not `403`, which would leak its existence).
 
-> The reverse proxy has to allow 10 MB bodies. `infra/nginx.conf` sets `client_max_body_size 10m` on `/api/`; at nginx's own default of 1 MB, files between 1 and 10 MB never reach the gateway at all and the browser gets nginx's own 413 page.
+> The reverse proxy has to allow 11 MB bodies. `infra/nginx.conf` sets `client_max_body_size 11m` on `/api/`; at nginx's own default of 1 MB, files between 1 and 10 MB never reach the gateway at all and the browser gets nginx's own 413 page.
 
 ### Attachments
 

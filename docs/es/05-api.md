@@ -271,7 +271,7 @@ Borrar una base de conocimiento borra en cascada todas sus filas de documento y 
 
 Todos los endpoints se limitan a `user.sub`: acceder a la base o al documento de otra persona devuelve `404` (y no `403`, para no revelar que existe).
 
-> El proxy inverso tiene que dejar pasar cuerpos de 10 MB. `infra/nginx.conf` fija `client_max_body_size 10m` en `/api/`; con el valor por defecto de nginx, 1 MB, los ficheros de entre 1 y 10 MB no llegan siquiera a la pasarela y lo que ve el navegador es la página 413 de nginx.
+> El proxy inverso tiene que dejar pasar cuerpos de 11 MB. `infra/nginx.conf` fija `client_max_body_size 11m` en `/api/`; con el valor por defecto de nginx, 1 MB, los ficheros de entre 1 y 10 MB no llegan siquiera a la pasarela y lo que ve el navegador es la página 413 de nginx.
 
 ### Adjuntos
 

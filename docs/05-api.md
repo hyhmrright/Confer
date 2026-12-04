@@ -278,7 +278,7 @@ POST   /api/v1/knowledge-bases/{kb_id}/documents/{doc_id}/retry # 重新入库
 
 所有端点都 scope 到 `user.sub`：访问他人的 kb 或文档返回 `404`（而非 `403`，不泄露其存在性）。
 
-> 反向代理需放行 10 MB 请求体。`infra/nginx.conf` 在 `/api/` 上设了 `client_max_body_size 10m`；用 nginx 默认的 1 MB 时，1–10 MB 的文件根本到不了 gateway，浏览器拿到的是 nginx 自己的 413 页面。
+> 反向代理需放行 11 MB 请求体。`infra/nginx.conf` 在 `/api/` 上设了 `client_max_body_size 11m`；用 nginx 默认的 1 MB 时，1–10 MB 的文件根本到不了 gateway，浏览器拿到的是 nginx 自己的 413 页面。
 
 ### 文件附件
 

@@ -271,7 +271,7 @@ Supprimer une base de connaissances supprime en cascade toutes ses lignes de doc
 
 Tous les points d'accès sont limités à `user.sub` : accéder à la base ou au document d'autrui renvoie `404` (et non `403`, pour ne pas trahir son existence).
 
-> Le proxy inverse doit laisser passer des corps de 10 Mo. `infra/nginx.conf` fixe `client_max_body_size 10m` sur `/api/` ; avec la valeur par défaut de nginx, 1 Mo, les fichiers de 1 à 10 Mo n'atteignent tout simplement pas la passerelle et le navigateur reçoit la page 413 de nginx.
+> Le proxy inverse doit laisser passer des corps de 11 Mo. `infra/nginx.conf` fixe `client_max_body_size 11m` sur `/api/` ; avec la valeur par défaut de nginx, 1 Mo, les fichiers de 1 à 10 Mo n'atteignent tout simplement pas la passerelle et le navigateur reçoit la page 413 de nginx.
 
 ### Pièces jointes
 
