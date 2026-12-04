@@ -48,31 +48,26 @@ describe('personal API tokens', () => {
 
   // A leaked token may run the owner's errands; it may not decide for them,
   // change their credentials, mint more of itself, or act as an admin.
-  test('is refused wherever only the person may act', async () => {
-    const { token } = await mint();
-    const refused = [
-      await post('/api/v1/tokens', { token, body: { name: 'another' } }),
-      await get('/api/v1/tokens', { token }),
-      await post('/api/v1/auth/logout', { token, body: {} }),
-      await post('/api/v1/auth/password', {
-        token,
-        body: { current_password: 'x', new_password: 'yyyyyyyy' },
-      }),
-      await post('/api/v1/auth/2fa/setup', { token, body: {} }),
-      await post('/api/v1/permissions/01HZZZZZZZZZZZZZZZZZZZZZZZ/decide', {
-        token,
-        body: { decision: 'allow_once', scope: 'peer' },
-      }),
-      await put('/api/v1/agents/me/llm-keys', {
-        token,
-        body: { provider: 'openai', api_key: 'k' },
-      }),
-    ];
-    for (const res of refused) {
+  for (const [method, path, body] of [
+    ['POST', '/api/v1/tokens', { name: 'another' }],
+    ['GET', '/api/v1/tokens', undefined],
+    ['POST', '/api/v1/auth/logout', {}],
+    ['POST', '/api/v1/auth/password', { current_password: 'x', new_password: 'yyyyyyyy' }],
+    ['POST', '/api/v1/auth/2fa/setup', {}],
+    [
+      'POST',
+      '/api/v1/permissions/01HZZZZZZZZZZZZZZZZZZZZZZZ/decide',
+      { decision: 'allow_once', scope: 'peer' },
+    ],
+    ['PUT', '/api/v1/agents/me/llm-keys', { provider: 'openai', api_key: 'k' }],
+  ] as const) {
+    test(`refuses an API token on ${method} ${path}`, async () => {
+      const { token } = await mint();
+      const res = await { GET: get, POST: post, PUT: put }[method](path, { token, body });
       expect(res.status).toBe(403);
       expect((await res.json()).error.code).toBe('session_required');
-    }
-  });
+    });
+  }
 
   test('stops working once revoked, expired, or its owner is disabled', async () => {
     const revoked = await mint('a');

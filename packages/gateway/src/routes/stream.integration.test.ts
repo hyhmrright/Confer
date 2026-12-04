@@ -344,32 +344,57 @@ describe('GET /stream is idempotent per message', () => {
 
   test('an expired turn finishing cannot release its active replacement', async () => {
     const { convId, msgId } = await seedTurn();
-    const turns: ReadableStreamDefaultController<Uint8Array>[] = [];
+    type Controller = ReadableStreamDefaultController<Uint8Array>;
+    const arrivals = [
+      Promise.withResolvers<Controller>(),
+      Promise.withResolvers<Controller>(),
+    ] as const;
+    const turns: Controller[] = [];
+    let finished = false;
     restoreFetch = mockFetch((url) => {
       if (!url.includes('/chat/completions')) return undefined;
       return new Response(
         new ReadableStream<Uint8Array>({
           start(controller) {
+            const arrival = arrivals[turns.length];
             turns.push(controller);
-            if (turns.length > 2) controller.close();
+            if (!finished && arrival) arrival.resolve(controller);
+            else controller.close();
           },
         }),
       );
     });
     const start = () =>
       get(`/api/v1/stream/${convId}/${msgId}`, { token: user.token }).then((r) => r.text());
-    const first = start();
-    while (!turns[0]) await Bun.sleep(5);
-    const clock = spyOn(Date, 'now').mockReturnValue(Date.now() + 300001);
+    const waitForTurn = async (arrival: Promise<Controller>, response: Promise<string>) => {
+      const timeout = Promise.withResolvers<never>();
+      const timer = setTimeout(() => timeout.reject(new Error('Provider turn timed out')), 1500);
+      try {
+        return await Promise.race([
+          arrival,
+          timeout.promise,
+          response.then(() => {
+            throw new Error('Turn ended before calling the provider');
+          }),
+        ]);
+      } finally {
+        clearTimeout(timer);
+      }
+    };
+    const clock = spyOn(Date, 'now');
     try {
+      const first = start();
+      const original = await waitForTurn(arrivals[0].promise, first);
+      clock.mockReturnValue(Date.now() + 300001);
       const replacement = start();
-      while (!turns[1]) await Bun.sleep(5);
-      turns[0].error(new Error('old stream closed'));
+      const active = await waitForTurn(arrivals[1].promise, replacement);
+      original.error(new Error('old stream closed'));
       await first;
       expect(await start()).toContain('already_generating');
-      turns[1].error(new Error('replacement closed'));
+      active.error(new Error('replacement closed'));
       await replacement;
     } finally {
+      finished = true;
       clock.mockRestore();
       for (const turn of turns) turn.error(new Error('test finished'));
     }

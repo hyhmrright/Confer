@@ -52,11 +52,7 @@ jobs:
       - name: Check docs i18n
         run: bun .github/scripts/check-docs-i18n.mjs
 
-      # The Tauri crate resolves its own dependency graph, and no other CI job
-      # touches Rust — so a Cargo.toml edit merged without a regenerated
-      # Cargo.lock stays invisible until a release build, which only runs on a
-      # tag. `cargo metadata --locked` re-resolves without compiling anything,
-      # so the check costs seconds. Same placement reasoning as the two above.
+      # Catch stale native dependency declarations in the lint job as well.
       - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
       - name: Verify Cargo.lock is in sync
         working-directory: packages/client/src-tauri
@@ -79,7 +75,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup
@@ -92,6 +88,19 @@ jobs:
 
       - name: Test
         run: bun run test
+
+      - name: Check mobile drawer keyboard navigation in Chrome
+        working-directory: packages/client
+        run: bun run test:keyboard
+
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+      - name: Install Tauri build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Test native message cache
+        working-directory: packages/client/src-tauri
+        run: cargo test --locked
 
       # Exercise actual backup/restore binaries, isolated from the test stack.
       # Keep this inside the existing test job and the single required check.

@@ -351,8 +351,10 @@ export function ChatLayout() {
         )}
       </div>
 
-      <PermissionInbox />
-      <ErrandInbox />
+      <div hidden={drawerShown} className={drawerShown ? undefined : 'contents'}>
+        <PermissionInbox />
+        <ErrandInbox />
+      </div>
       <AddContactDialog />
     </div>
   );
