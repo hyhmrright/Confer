@@ -11,6 +11,7 @@ import {
   searchMemories,
   upsertMemory,
 } from '../lib/memory-store.js';
+import { applyMemoryChange } from '../lib/memory-writes.js';
 import {
   del,
   get,
@@ -252,6 +253,61 @@ describe('memories (real Qdrant, mocked embeddings)', () => {
     expect((await requests).every((response) => response.status === 200)).toBe(true);
   });
 
+  test('slow vector publication leaves database connections for ordinary reads', async () => {
+    const jobs = Array.from({ length: 12 }, () => ({
+      memory_id: newId(),
+      operation_id: newId(),
+      user_id: user.id,
+      change: {
+        kind: 'create' as const,
+        source: 'manual' as const,
+        title: 'note',
+        content: 'note',
+        provider: 'openai' as const,
+        vector: vectorFor('note'),
+      },
+    }));
+    await getDb().insert(pendingMemoryChanges).values(jobs);
+    const gate = Promise.withResolvers<void>();
+    const entered = Promise.withResolvers<void>();
+    let waiting = 0;
+    let peak = 0;
+    const restore = mockFetch((url, init) => {
+      if (init?.method !== 'PUT' || !url.includes('/points?')) return undefined;
+      peak = Math.max(peak, ++waiting);
+      if (waiting === 3) entered.resolve();
+      return gate.promise.then(() => {
+        waiting--;
+        return Response.json({ status: 'ok' });
+      });
+    });
+    const writes = Promise.all(
+      jobs.map((job) => applyMemoryChange(job.memory_id, job.operation_id)),
+    );
+    const timeout = Promise.withResolvers<never>();
+    const timer = setTimeout(
+      () => timeout.reject(new Error('Index writes blocked the SQL pool')),
+      2500,
+    );
+    try {
+      await Promise.race([entered.promise, timeout.promise]);
+      const rows = await Promise.race([
+        getDb().select().from(pendingMemoryChanges),
+        timeout.promise,
+      ]);
+      expect(rows).toHaveLength(jobs.length);
+    } finally {
+      clearTimeout(timer);
+      gate.resolve();
+      try {
+        await writes;
+      } finally {
+        restore();
+      }
+    }
+    expect(peak).toBe(3);
+  });
+
   test('replays a vector write whose response was lost before the SQL transaction committed', async () => {
     const { memory } = await (
       await post(BASE, { token: user.token, body: { title: 'Note', content: 'first' } })
@@ -268,17 +324,29 @@ describe('memories (real Qdrant, mocked embeddings)', () => {
     try {
       const failed = await patch(`${BASE}/${memory.id}`, {
         token: user.token,
-        body: { content: 'second' },
+        body: { content: 'second', title: 'queued title' },
       });
       expect(failed.status).toBe(503);
       expect((await getDb().select().from(agentMemories))[0]?.content).toBe('first');
       expect(await getDb().select().from(pendingMemoryChanges)).toHaveLength(1);
+      const conflict = await patch(`${BASE}/${memory.id}`, {
+        token: user.token,
+        body: { title: 'new title' },
+      });
+      expect(conflict.status).toBe(409);
     } finally {
       restore();
     }
     await retryIndexWork();
     await retryIndexWork();
     expect(await getDb().select().from(pendingMemoryChanges)).toHaveLength(0);
+    expect((await getDb().select().from(agentMemories))[0]?.title).toBe('queued title');
+    const retry = await patch(`${BASE}/${memory.id}`, {
+      token: user.token,
+      body: { title: 'new title' },
+    });
+    expect(retry.status).toBe(200);
+    expect((await retry.json()).memory.title).toBe('new title');
     expect((await searchLiveMemories(vectorFor('second'), user.id)).map((h) => h.text)).toEqual([
       'second',
     ]);

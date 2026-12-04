@@ -116,7 +116,7 @@ describe('runtimeFetcher', () => {
 
   // The embedding path bounds every call with a signal; a runtime that accepts
   // the connection and never answers must not hold it past that.
-  test('gives up when the signal aborts', async () => {
+  test('preserves the deadline reason when the local runtime stalls', async () => {
     server = Bun.serve({
       hostname: '127.0.0.1',
       port: 0,
@@ -127,7 +127,7 @@ describe('runtimeFetcher', () => {
 
     await expect(
       fetcher(`${base}/v1/models`, { signal: AbortSignal.timeout(50) }),
-    ).rejects.toThrow();
+    ).rejects.toMatchObject({ name: 'TimeoutError' });
   });
 
   // A Response cannot carry this status, and the callback that builds one runs

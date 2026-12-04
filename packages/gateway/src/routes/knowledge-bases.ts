@@ -10,6 +10,7 @@ import { ingestQueue } from '../lib/concurrency.js';
 import { guessContentType, isSupportedDocumentType, parseDocument } from '../lib/doc-parser.js';
 import { embedTexts } from '../lib/embedding.js';
 import { cleanDocument } from '../lib/index-recovery.js';
+import { indexTransaction } from '../lib/index-transaction.js';
 import { requireEmbeddingConfig } from '../lib/llm-keys.js';
 import { countOf, parseLimit, parseOffset } from '../lib/pagination.js';
 import { deleteByDocId, ensureCollection, upsertChunks } from '../lib/qdrant.js';
@@ -152,10 +153,9 @@ knowledgeBasesRoutes.patch('/:kbId', async (c) => {
 
 knowledgeBasesRoutes.delete('/:kbId', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const kbId = c.req.param('kbId');
 
-  const ids = await db.transaction(async (tx) => {
+  const ids = await indexTransaction(async (tx) => {
     const [base] = await tx
       .select({ id: knowledgeBases.id })
       .from(knowledgeBases)
@@ -209,7 +209,6 @@ knowledgeBasesRoutes.get('/:kbId/documents', async (c) => {
 
 knowledgeBasesRoutes.post('/:kbId/documents', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const kbId = c.req.param('kbId');
 
   const kb = await requireKb(kbId, user.sub);
@@ -235,7 +234,7 @@ knowledgeBasesRoutes.post('/:kbId/documents', async (c) => {
   const docId = newId();
   const storageKey = `${user.sub}/${kbId}/${docId}`;
 
-  const docRow = await db.transaction(async (tx) => {
+  const docRow = await indexTransaction(async (tx) => {
     const [row] = await tx
       .insert(knowledgeDocuments)
       .values({
@@ -275,9 +274,8 @@ knowledgeBasesRoutes.post('/:kbId/documents', async (c) => {
 
 knowledgeBasesRoutes.delete('/:kbId/documents/:docId', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const { kbId, docId } = c.req.param();
-  await db.transaction(async (tx) => {
+  await indexTransaction(async (tx) => {
     const [doc] = await tx
       .delete(knowledgeDocuments)
       .where(ownedDocument(docId, kbId, user.sub))
@@ -291,11 +289,10 @@ knowledgeBasesRoutes.delete('/:kbId/documents/:docId', async (c) => {
 
 knowledgeBasesRoutes.post('/:kbId/documents/:docId/retry', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const { kbId, docId } = c.req.param();
 
   const kb = await requireKb(kbId, user.sub);
-  const { doc, updated } = await db.transaction(async (tx) => {
+  const { doc, updated } = await indexTransaction(async (tx) => {
     const [doc] = await tx
       .select()
       .from(knowledgeDocuments)
@@ -333,7 +330,6 @@ knowledgeBasesRoutes.post('/:kbId/documents/:docId/retry', async (c) => {
 
 async function ingestDocument(job: IngestJob): Promise<void> {
   const { docId, kbId, kbName, userId, filename, contentType } = job;
-  const db = getDb();
   const { apiKey, provider } = await requireEmbeddingConfig(userId);
 
   const buffer =
@@ -357,7 +353,7 @@ async function ingestDocument(job: IngestJob): Promise<void> {
   // Chinese document.
   const lang = detectLang(text);
   const points = chunks.map((c, i) => ({ ...c, vector: vectors[i] as number[], provider, lang }));
-  await db.transaction(async (tx) => {
+  await indexTransaction(async (tx) => {
     const [current] = await tx
       .select({ status: knowledgeDocuments.status })
       .from(knowledgeDocuments)
@@ -376,7 +372,7 @@ async function ingestDocument(job: IngestJob): Promise<void> {
 
 // Preserve the original for review, but remove it from retrieval immediately.
 knowledgeBasesRoutes.post('/:kbId/documents/:docId/outdated', async (c) => {
-  await getDb().transaction(async (tx) => {
+  await indexTransaction(async (tx) => {
     const [doc] = await tx
       .select()
       .from(knowledgeDocuments)

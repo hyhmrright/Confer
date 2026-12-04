@@ -2,6 +2,7 @@ import { AppError, newId } from '@confer/shared';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '../db/connection.js';
 import { agentMemories, pendingMemoryChanges } from '../db/schema.js';
+import { indexTransaction } from './index-transaction.js';
 import type { MemoryChange } from './memory-change.js';
 import {
   asMemorySource,
@@ -12,9 +13,9 @@ import {
 
 // Keep the intent across a lost response, process exit or failed SQL commit.
 // Replaying the same point upsert/delete is idempotent. Metadata-only patches
-// update separate columns and do not need the index.
+// share the ordering check but do not need to update the index.
 export async function applyMemoryChange(memoryId: string, operationId: string) {
-  return getDb().transaction(async (tx) => {
+  return indexTransaction(async (tx) => {
     const [job] = await tx
       .select()
       .from(pendingMemoryChanges)
@@ -68,6 +69,42 @@ export async function applyMemoryChange(memoryId: string, operationId: string) {
   });
 }
 
+export function updateMemoryMetadata(
+  memoryId: string,
+  owner: string,
+  fields: Partial<Pick<typeof agentMemories.$inferInsert, 'title' | 'tags' | 'pinned'>>,
+) {
+  return indexTransaction(async (tx) => {
+    const owned = and(eq(agentMemories.id, memoryId), eq(agentMemories.user_id, owner));
+    // Serialize with a worker applying an intent. This read of the intent is
+    // non-locking: the worker acquires the intent lock before the memory lock.
+    const [memory] = await tx
+      .select({ id: agentMemories.id })
+      .from(agentMemories)
+      .where(owned)
+      .for('update');
+    const [pending] = await tx
+      .select({ id: pendingMemoryChanges.memory_id })
+      .from(pendingMemoryChanges)
+      .where(
+        and(eq(pendingMemoryChanges.memory_id, memoryId), eq(pendingMemoryChanges.user_id, owner)),
+      );
+    if (pending) throw new AppError('conflict', 'A memory change is pending; retry shortly', 409);
+    if (!memory) throw new AppError('not_found', 'Memory not found', 404);
+    const [row] = await tx
+      .update(agentMemories)
+      .set({
+        title: fields.title,
+        tags: fields.tags,
+        pinned: fields.pinned,
+        updated_at: new Date(),
+      })
+      .where(owned)
+      .returning();
+    return row;
+  });
+}
+
 export async function writeMemory(
   memoryId: string,
   owner: string,
@@ -76,7 +113,7 @@ export async function writeMemory(
 ) {
   const db = getDb();
   const owned = and(eq(agentMemories.id, memoryId), eq(agentMemories.user_id, owner));
-  const operationId = await db.transaction(async (tx) => {
+  const operationId = await indexTransaction(async (tx) => {
     // Stage with a unique operation before taking any external action. Do not
     // lock the memory row here: the worker takes the intent lock first.
     const id = newId();

@@ -153,6 +153,27 @@ describe('authenticated screens mount', () => {
     ).toBe('Supplier');
   });
 
+  test('a queued memory creation closes the form and explains it will complete', async () => {
+    const before = post.mock.calls.length;
+    post.mockImplementationOnce(async () => {
+      throw new ApiError(503, 'Index unavailable', 'memory_index_unavailable');
+    });
+    wrap(<MemoryPage />);
+    fireEvent.click(screen.getByText(i18n.t('common.new')));
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('memory.titlePlaceholder')), {
+      target: { value: 'Supplier' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('memory.contentPlaceholder')), {
+      target: { value: 'Ships in three days' },
+    });
+    fireEvent.click(screen.getByText(i18n.t('common.save')));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(i18n.t('memory.changeQueued')),
+    );
+    expect(screen.queryByPlaceholderText(i18n.t('memory.titlePlaceholder'))).toBeNull();
+    expect(post.mock.calls.length - before).toBe(1);
+  });
+
   test('PermissionInbox renders nothing when there is nothing pending', () => {
     usePermissionsStore.setState({ pending: [] });
     wrap(<PermissionInbox />);

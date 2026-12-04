@@ -6,7 +6,7 @@ import { getDb } from '../db/connection.js';
 import { agentMemories } from '../db/schema.js';
 import { type EmbeddingProvider, embedTexts } from '../lib/embedding.js';
 import { requireEmbeddingConfig } from '../lib/llm-keys.js';
-import { writeMemory } from '../lib/memory-writes.js';
+import { updateMemoryMetadata, writeMemory } from '../lib/memory-writes.js';
 import { authMiddleware } from '../middleware/auth.js';
 import type { AppEnv } from '../types.js';
 
@@ -93,12 +93,7 @@ memoriesRoutes.patch('/:id', async (c) => {
     );
     return c.json({ memory: row });
   }
-  const [row] = await db
-    .update(agentMemories)
-    .set({ ...body, updated_at: new Date() })
-    .where(owned)
-    .returning();
-  if (!row) throw new AppError('not_found', 'Memory not found', 404);
+  const row = await updateMemoryMetadata(id, user.sub, body);
   return c.json({ memory: row });
 });
 

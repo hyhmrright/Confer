@@ -1,13 +1,14 @@
 import { eq, gt } from 'drizzle-orm';
 import { getDb } from '../db/connection.js';
 import { documentCleanup, pendingMemoryChanges } from '../db/schema.js';
+import { indexTransaction } from './index-transaction.js';
 import { applyMemoryChange } from './memory-writes.js';
 import { deleteByDocId, deleteByKbId } from './qdrant.js';
 import { HttpError } from './retry.js';
 import { removeObject } from './storage.js';
 
 export async function cleanDocument(id: string) {
-  await getDb().transaction(async (tx) => {
+  await indexTransaction(async (tx) => {
     const [job] = await tx
       .select()
       .from(documentCleanup)
