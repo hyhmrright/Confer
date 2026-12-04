@@ -1,18 +1,11 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Mock the HTTP layer so store logic is tested without a real backend.
 const get = mock(async (_path: string) => ({}) as unknown);
 const post = mock(async (_path: string, _body: unknown) => ({}) as unknown);
 const del = mock(async (_path: string) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get, post, delete: del },
-  getToken: mock(() => null),
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-}));
+stubApiMethods({ get, post, delete: del });
 
 const { useChatStore } = await import('./chat.js');
 const { setGatewayUrl } = await import('../lib/gateway.js');

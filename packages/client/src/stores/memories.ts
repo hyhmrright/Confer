@@ -1,5 +1,5 @@
-import { create } from 'zustand';
 import { api } from '../lib/api.js';
+import { createAccountStore } from './account-store.js';
 
 export interface Memory {
   id: string;
@@ -27,7 +27,7 @@ interface MemoriesState {
   deleteMemory: (id: string) => Promise<void>;
 }
 
-export const useMemoriesStore = create<MemoriesState>((set) => ({
+export const useMemoriesStore = createAccountStore<MemoriesState>((set) => ({
   memories: [],
   loading: false,
 

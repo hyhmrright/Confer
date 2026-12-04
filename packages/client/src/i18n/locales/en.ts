@@ -414,6 +414,7 @@ export const en: Resources = {
     pin: 'Pin',
     unpin: 'Unpin',
     delete: 'Delete',
+    changeQueued: 'Your change is queued. Refresh the list shortly to see the result.',
     noEmbedding:
       'Set up an embedding provider in Settings first (OpenAI, ZhipuAI GLM, Qwen, or a local Ollama) — without one this memory could never be recalled.',
     saveFailed: 'That memory was not saved. Try again.',

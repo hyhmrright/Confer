@@ -27,12 +27,7 @@ function jsonResponse(body: unknown, status = 200): Response {
   } as Response;
 }
 
-// Other test files globally `mock.module('../lib/api.js')` with partial stubs
-// (the documented cross-file leakage). Import via a query-suffixed specifier so
-// we load the REAL module here regardless of those registrations. The specifier
-// is built at runtime + cast so TS still resolves the module's types.
-type ApiModule = typeof import('./api.js');
-const realApiModule = (await import(/* @vite-ignore */ `${'./api.js'}?real`)) as ApiModule;
+const realApiModule = await import('./api.js');
 const { api, ApiError, setToken, setRefreshToken, setOnAuthExpired } = realApiModule;
 
 const authExpired = mock(() => {});

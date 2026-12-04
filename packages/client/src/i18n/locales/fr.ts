@@ -422,6 +422,7 @@ export const fr: Resources = {
     pin: 'Épingler',
     unpin: 'Désépingler',
     delete: 'Supprimer',
+    changeQueued: 'La modification est en attente. Actualisez la liste dans un instant.',
     noEmbedding:
       "Configurez d'abord un fournisseur d'embeddings dans les Paramètres (OpenAI, ZhipuAI GLM, Qwen ou un Ollama local) — sans lui, ce souvenir ne pourrait jamais être retrouvé.",
     saveFailed: "Ce souvenir n'a pas été enregistré. Réessayez.",

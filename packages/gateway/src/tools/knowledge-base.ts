@@ -1,4 +1,7 @@
 import type { LLMProvider } from '@confer/agent-runtime';
+import { and, eq, inArray } from 'drizzle-orm';
+import { getDb } from '../db/connection.js';
+import { knowledgeBases, knowledgeDocuments } from '../db/schema.js';
 import { type EmbeddingProvider, embedTexts } from '../lib/embedding.js';
 import { type SearchResult, searchChunks } from '../lib/qdrant.js';
 import { CROSS_LINGUAL_SLOTS, RECALL_DEPTH, RERANK_TO } from '../lib/rag-config.js';
@@ -30,6 +33,7 @@ export async function searchKnowledgeBase(
   query: string,
   userId: string,
   apiKey: string,
+  audience: 'peer' | 'owner',
   kbIds?: string[],
   provider: EmbeddingProvider = 'openai',
   rerank?: KbRerank,
@@ -47,10 +51,38 @@ export async function searchKnowledgeBase(
   // Documents in another language score systematically lower than the query's
   // own, so in a mixed-language knowledge base they never reach the top-k at
   // all. The slots are additive and cost one extra vector query.
-  const results: SearchResult[] = await searchChunks(vector, userId, kbIds, limit, provider, 0.3, {
-    queryLang: detectLang(query),
-    slots: CROSS_LINGUAL_SLOTS,
-  });
+  const candidates: SearchResult[] = await searchChunks(
+    vector,
+    userId,
+    kbIds,
+    limit,
+    provider,
+    0.3,
+    {
+      queryLang: detectLang(query),
+      slots: CROSS_LINGUAL_SLOTS,
+    },
+  );
+
+  const live = candidates.length
+    ? await getDb()
+        .select({ id: knowledgeDocuments.id, kb: knowledgeDocuments.kb_id })
+        .from(knowledgeDocuments)
+        .innerJoin(knowledgeBases, eq(knowledgeDocuments.kb_id, knowledgeBases.id))
+        .where(
+          and(
+            eq(knowledgeDocuments.user_id, userId),
+            eq(knowledgeDocuments.status, 'ready'),
+            audience === 'peer' ? eq(knowledgeBases.shared_with_peers, true) : undefined,
+            inArray(
+              knowledgeDocuments.id,
+              candidates.map((c) => c.doc_id),
+            ),
+          ),
+        )
+    : [];
+  const bases = new Map(live.map((row) => [row.id, row.kb]));
+  const results = candidates.filter((c) => bases.has(c.doc_id) && bases.get(c.doc_id) === c.kb_id);
 
   if (results.length === 0) {
     return { text: '知识库中未找到相关内容。', citations: [] };

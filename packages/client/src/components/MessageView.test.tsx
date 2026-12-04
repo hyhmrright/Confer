@@ -2,6 +2,7 @@ import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import * as reactMarkdown from 'react-markdown';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Read out before the `mock.module` below, so this const holds the real
 // component. A plain `import RealMarkdown from 'react-markdown'` does not work:
@@ -41,21 +42,16 @@ mock.module('react-markdown', () => ({
   },
 }));
 
-mock.module('../lib/api.js', () => ({
-  api: {
+stubApiMethods(
+  {
     get: mock(async () => ({})),
     post: mock(async () => ({})),
     put: mock(async () => ({})),
     patch: mock(async () => ({})),
-    del: mock(async () => ({})),
+    delete: mock(async () => ({})),
   },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => 'test-token'),
-}));
+  'test-token',
+);
 
 mock.module('../lib/ws.js', () => ({
   connectWs: mock(() => {}),

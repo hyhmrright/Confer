@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // The drawer's most important property — that a closed drawer is out of the tab
 // order — comes from `display: none`, and CSS does not apply in these tests. It
@@ -18,21 +19,16 @@ const get = mock(async (path: string) => {
   return {};
 });
 
-mock.module('../lib/api.js', () => ({
-  api: {
+stubApiMethods(
+  {
     get,
     post: mock(async () => ({})),
     put: mock(async () => ({})),
     patch: mock(async () => ({})),
-    del: mock(async () => ({})),
+    delete: mock(async () => ({})),
   },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => 'test-token'),
-}));
+  'test-token',
+);
 
 // ChatLayout opens a socket on mount; stub every entry point it reaches for.
 mock.module('../lib/ws.js', () => ({

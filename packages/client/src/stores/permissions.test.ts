@@ -1,16 +1,9 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Mock the HTTP layer so store logic is tested without a real backend.
 const get = mock(async (_path: string) => ({ permissions: [] }) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({ get });
 
 const { usePermissionsStore } = await import('./permissions.js');
 

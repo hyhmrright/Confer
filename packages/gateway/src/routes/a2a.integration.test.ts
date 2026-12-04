@@ -15,6 +15,7 @@ import {
   conversationParticipants,
   conversations,
   knowledgeBases,
+  knowledgeDocuments,
   messages,
   peerAgents,
   peerContacts,
@@ -884,12 +885,16 @@ describe('A2A agent reply with KB tool calls + citations', () => {
     await getDb()
       .insert(knowledgeBases)
       .values({ id: kbId, user_id: user.id, name: 'Ops KB', shared_with_peers: shared });
+    const docId = newId();
+    await getDb()
+      .insert(knowledgeDocuments)
+      .values({ id: docId, kb_id: kbId, user_id: user.id, filename: docName, status: 'ready' });
     await upsertChunks([
       {
         chunk_id: newId(),
         kb_id: kbId,
         kb_name: 'Ops KB',
-        doc_id: newId(),
+        doc_id: docId,
         doc_name: docName,
         user_id: user.id,
         text,

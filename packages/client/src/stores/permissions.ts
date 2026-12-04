@@ -1,8 +1,8 @@
 import type { PermissionRequestEvent } from '@confer/shared';
-import { create } from 'zustand';
 import i18n from '../i18n/index.js';
 import { api } from '../lib/api.js';
 import { captureError } from '../lib/error.js';
+import { createAccountStore } from './account-store.js';
 
 // A decided permission row from `GET /permissions/history`. These are RAW
 // `permissions` rows (no join) — unlike `/pending` there is NO `peer_name` and
@@ -27,7 +27,7 @@ interface PermissionsState {
   removeRequest: (id: string) => void;
 }
 
-export const usePermissionsStore = create<PermissionsState>((set) => ({
+export const usePermissionsStore = createAccountStore<PermissionsState>((set) => ({
   pending: [],
   history: [],
   historyError: null,

@@ -1,6 +1,6 @@
-import { create } from 'zustand';
 import { api } from '../lib/api.js';
 import { captureError } from '../lib/error.js';
+import { createAccountStore } from './account-store.js';
 
 export interface ErrandCard {
   decision?: string;
@@ -30,7 +30,7 @@ interface ErrandsState {
   removeCard: (cardId: string) => void;
 }
 
-export const useErrandsStore = create<ErrandsState>((set, get) => ({
+export const useErrandsStore = createAccountStore<ErrandsState>((set, get) => ({
   pendingCards: [],
   creating: false,
   error: null,

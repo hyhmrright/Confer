@@ -199,6 +199,7 @@ async function executeToolCall(
         args.query,
         ctx.userId,
         ctx.embeddingKey,
+        ctx.audience,
         // `kb_ids` comes straight from the model's arguments, so the scope has to
         // be enforced here rather than by what the schema offers. Narrow, never
         // widen: within a scope the model may still choose a subset.

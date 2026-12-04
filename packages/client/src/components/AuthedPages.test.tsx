@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { ApiError } from '../lib/api.js';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // The screens behind the login wall. They could not be smoke-tested in a browser
 // (that needs a real password), so this file is the standing proof that they
@@ -46,28 +48,16 @@ const patch = mock(async () => {
 
 const post = mock(async (): Promise<unknown> => ({}));
 
-// Shaped like the real ApiError, which carries the server's machine code on the
-// thrown error. Not that class: `mock.module` is process-global, so importing it
-// into a component would oblige every other api mock in the suite to export it.
-function apiError(code: string): Error {
-  return Object.assign(new Error(code), { status: 400, code });
-}
-
-mock.module('../lib/api.js', () => ({
-  api: {
+stubApiMethods(
+  {
     get,
     patch,
     post,
     put: mock(async () => ({})),
-    del: mock(async () => ({})),
+    delete: mock(async () => ({})),
   },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => 'test-token'),
-}));
+  'test-token',
+);
 
 // ChatLayout opens a live socket on mount; stub the module so nothing dials out.
 mock.module('../lib/ws.js', () => ({
@@ -141,7 +131,7 @@ describe('authenticated screens mount', () => {
   // told nothing — the worst of both behaviours.
   test('a memory the server cannot index says why instead of failing silently', async () => {
     post.mockImplementationOnce(async () => {
-      throw apiError('embedding_unavailable');
+      throw new ApiError(400, 'Embedding unavailable', 'embedding_unavailable');
     });
     wrap(<MemoryPage />);
 

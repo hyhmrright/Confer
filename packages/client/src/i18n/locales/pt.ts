@@ -415,6 +415,7 @@ export const pt: Resources = {
     pin: 'Fixar',
     unpin: 'Desafixar',
     delete: 'Excluir',
+    changeQueued: 'A alteração está na fila. Atualize a lista em instantes.',
     noEmbedding:
       'Configure antes um provedor de embeddings nas Configurações (OpenAI, ZhipuAI GLM, Qwen ou um Ollama local) — sem ele, esta memória nunca poderia ser recuperada.',
     saveFailed: 'Essa memória não foi salva. Tente de novo.',

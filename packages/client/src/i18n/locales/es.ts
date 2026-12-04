@@ -414,6 +414,7 @@ export const es: Resources = {
     pin: 'Fijar',
     unpin: 'Dejar de fijar',
     delete: 'Eliminar',
+    changeQueued: 'El cambio está en cola. Actualiza la lista en unos instantes.',
     noEmbedding:
       'Configura antes un proveedor de embeddings en Ajustes (OpenAI, ZhipuAI GLM, Qwen o un Ollama local): sin él, este recuerdo nunca podría recuperarse.',
     saveFailed: 'Ese recuerdo no se guardó. Inténtalo de nuevo.',

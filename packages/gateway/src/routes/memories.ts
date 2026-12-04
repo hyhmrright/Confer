@@ -6,7 +6,7 @@ import { getDb } from '../db/connection.js';
 import { agentMemories } from '../db/schema.js';
 import { type EmbeddingProvider, embedTexts } from '../lib/embedding.js';
 import { requireEmbeddingConfig } from '../lib/llm-keys.js';
-import { asMemorySource, deleteMemory, upsertMemory } from '../lib/memory-store.js';
+import { writeMemory } from '../lib/memory-writes.js';
 import { authMiddleware } from '../middleware/auth.js';
 import type { AppEnv } from '../types.js';
 
@@ -55,38 +55,19 @@ memoriesRoutes.get('/', async (c) => {
 
 memoriesRoutes.post('/', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const body = createSchema.parse(await c.req.json());
 
   // Embed before writing anything, so a missing key fails the request instead
   // of leaving a row behind.
   const { vector, provider } = await embedMemory(user.sub, body.content);
 
-  const memoryId = newId();
-  const row = await db.transaction(async (tx) => {
-    const [inserted] = await tx
-      .insert(agentMemories)
-      .values({
-        id: memoryId,
-        user_id: user.sub,
-        title: body.title,
-        content: body.content,
-        tags: body.tags ?? [],
-        pinned: body.pinned ?? false,
-      })
-      .returning();
-
-    await upsertMemory({
-      memoryId,
-      userId: user.sub,
-      text: body.content,
-      vector,
-      provider,
-      source: 'manual',
-    });
-    return inserted;
+  const row = await writeMemory(newId(), user.sub, {
+    ...body,
+    kind: 'create',
+    source: 'manual',
+    vector,
+    provider,
   });
-
   return c.json({ memory: row }, 201);
 });
 
@@ -97,49 +78,32 @@ memoriesRoutes.patch('/:id', async (c) => {
   const body = updateSchema.parse(await c.req.json());
   const owned = and(eq(agentMemories.id, id), eq(agentMemories.user_id, user.sub));
 
-  const row = await db.transaction(async (tx) => {
-    const [updated] = await tx
-      .update(agentMemories)
-      .set({ ...body, updated_at: new Date() })
-      .where(owned)
-      .returning();
-    if (!updated) throw new AppError('not_found', 'Memory not found', 404);
-    // Holding the row lock through indexing orders concurrent edits and deletes.
-    if (body.content !== undefined) {
-      const { vector, provider } = await embedMemory(user.sub, body.content);
-      await upsertMemory({
-        memoryId: id,
-        userId: user.sub,
-        text: body.content,
-        vector,
-        provider,
-        source: asMemorySource(updated.source) ?? 'manual',
-      });
-    }
-    return updated;
-  });
+  if (body.content !== undefined) {
+    const [existing] = await db
+      .select({ content: agentMemories.content })
+      .from(agentMemories)
+      .where(owned);
+    if (!existing) throw new AppError('not_found', 'Memory not found', 404);
+    const embedding = await embedMemory(user.sub, body.content);
+    const row = await writeMemory(
+      id,
+      user.sub,
+      { ...body, content: body.content, kind: 'edit', ...embedding },
+      existing.content,
+    );
+    return c.json({ memory: row });
+  }
+  const [row] = await db
+    .update(agentMemories)
+    .set({ ...body, updated_at: new Date() })
+    .where(owned)
+    .returning();
+  if (!row) throw new AppError('not_found', 'Memory not found', 404);
   return c.json({ memory: row });
 });
 
 memoriesRoutes.delete('/:id', async (c) => {
   const user = c.get('user');
-  const db = getDb();
-  const id = c.req.param('id');
-
-  await db.transaction(async (tx) => {
-    const deleted = await tx
-      .delete(agentMemories)
-      .where(and(eq(agentMemories.id, id), eq(agentMemories.user_id, user.sub)))
-      .returning({ id: agentMemories.id });
-    if (!deleted.length) throw new AppError('not_found', 'Memory not found', 404);
-    // Roll back the row deletion if Qdrant cannot confirm the delete. Repeating
-    // the vector deletion is safe even if only the first response was lost.
-    try {
-      await deleteMemory(user.sub, id);
-    } catch {
-      throw new AppError('memory_delete_unavailable', 'Could not finish deleting memory', 503);
-    }
-  });
-
+  await writeMemory(c.req.param('id'), user.sub, { kind: 'delete' });
   return c.json({ ok: true });
 });

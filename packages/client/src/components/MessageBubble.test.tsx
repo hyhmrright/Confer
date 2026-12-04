@@ -1,15 +1,12 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, render, screen } from '@testing-library/react';
+import { stubApiMethods } from '../test/api-methods.js';
 
-mock.module('../lib/api.js', () => ({
-  api: { post: mock(async () => ({})), get: mock(async () => ({})), put: mock(async () => ({})) },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({
+  post: mock(async () => ({})),
+  get: mock(async () => ({})),
+  put: mock(async () => ({})),
+});
 
 await import('../i18n/index.js');
 const { MessageBubble } = await import('./MessageBubble.js');

@@ -1,15 +1,9 @@
 import type { LLMProvider } from '@confer/agent-runtime';
 import { newId } from '@confer/shared';
-import { getDb } from '../db/connection.js';
-import { agentMemories } from '../db/schema.js';
 import { type EmbeddingProvider, embedTexts } from '../lib/embedding.js';
 import { extractFacts } from '../lib/memory-extract.js';
-import {
-  ensureMemoryCollection,
-  type MemoryHit,
-  searchLiveMemories,
-  upsertMemory,
-} from '../lib/memory-store.js';
+import { ensureMemoryCollection, type MemoryHit, searchLiveMemories } from '../lib/memory-store.js';
+import { writeMemory } from '../lib/memory-writes.js';
 
 // Above this cosine similarity, a candidate fact is considered already known
 // and is skipped (Mem0's NOOP semantics).
@@ -39,7 +33,6 @@ export async function extractAndStore(input: ExtractAndStoreInput): Promise<void
   if (facts.length === 0) return;
 
   const vectors = await embedTexts(facts, input.embeddingKey, input.embeddingProvider);
-  const db = getDb();
   const seen = new Set<string>();
 
   for (let i = 0; i < facts.length; i++) {
@@ -62,22 +55,13 @@ export async function extractAndStore(input: ExtractAndStoreInput): Promise<void
     if (similar.length > 0) continue;
 
     const memoryId = newId();
-    await db.transaction(async (tx) => {
-      await tx.insert(agentMemories).values({
-        id: memoryId,
-        user_id: input.userId,
-        title: text.slice(0, 80),
-        content: text,
-        source: input.source,
-      });
-      await upsertMemory({
-        memoryId,
-        userId: input.userId,
-        text,
-        vector,
-        provider: input.embeddingProvider,
-        source: input.source,
-      });
+    await writeMemory(memoryId, input.userId, {
+      kind: 'create',
+      title: text.slice(0, 80),
+      content: text,
+      source: input.source,
+      vector,
+      provider: input.embeddingProvider,
     });
   }
 }

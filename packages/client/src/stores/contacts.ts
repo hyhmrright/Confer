@@ -1,9 +1,9 @@
 import type { PolicyOverrides } from '@confer/shared';
-import { create } from 'zustand';
 import i18n from '../i18n/index.js';
 import { api } from '../lib/api.js';
 import { captureError } from '../lib/error.js';
 import { appendNew } from '../lib/list.js';
+import { createAccountStore } from './account-store.js';
 
 interface PeerAgent {
   id: string;
@@ -86,7 +86,7 @@ function mergePeerlessUpdate(
   };
 }
 
-export const useContactsStore = create<ContactsState>((set, get) => ({
+export const useContactsStore = createAccountStore<ContactsState>((set, get) => ({
   contacts: [],
   contactsTotal: 0,
   selectedContactId: null,

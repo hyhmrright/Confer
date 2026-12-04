@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../lib/api.js';
 import { formatShortDateTime } from '../lib/format-date.js';
 import { INPUT_CLS } from '../lib/styles.js';
 import { useMemoriesStore } from '../stores/memories.js';
@@ -26,6 +27,8 @@ export function MemoryPage() {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
+  const [notice, setNotice] = useState<string | null>(null);
+
   useEffect(() => {
     loadMemories();
   }, [loadMemories]);
@@ -39,6 +42,7 @@ export function MemoryPage() {
   const handleCreate = async () => {
     if (!newTitle.trim() || !newContent.trim()) return;
     setSaving(true);
+    setNotice(null);
     setSaveError(null);
     try {
       await createMemory(newTitle.trim(), newContent.trim());
@@ -46,15 +50,14 @@ export function MemoryPage() {
       setNewContent('');
       setShowForm(false);
     } catch (err) {
-      // The server refuses a memory it cannot index, because an unindexed one
-      // is invisible to recall. Say which of the two it is — an unhandled
-      // rejection here left the form open with no explanation at all.
-      //
-      // Read the code off the error rather than testing `instanceof ApiError`:
-      // no component imports that class today, and the first one to do so has
-      // to be declared by every test that mock.module's the api (the mock is
-      // process-global, so one omission breaks unrelated files).
-      const code = (err as { code?: unknown })?.code;
+      const code = err instanceof ApiError ? err.code : undefined;
+      if (code === 'memory_index_unavailable') {
+        setNewTitle('');
+        setNewContent('');
+        setShowForm(false);
+        setNotice(t('memory.changeQueued'));
+        return;
+      }
       setSaveError(
         code === 'embedding_unavailable' ? t('memory.noEmbedding') : t('memory.saveFailed'),
       );
@@ -76,6 +79,8 @@ export function MemoryPage() {
         onChange={setQuery}
         placeholder={t('memory.searchPlaceholder')}
       />
+
+      {notice && <p role="status">{notice}</p>}
 
       {/* New memory form */}
       {showForm && (
@@ -197,7 +202,17 @@ export function MemoryPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteMemory(mem.id)}
+                    onClick={() =>
+                      deleteMemory(mem.id).catch((err: unknown) =>
+                        setNotice(
+                          t(
+                            err instanceof ApiError && err.code === 'memory_delete_unavailable'
+                              ? 'memory.changeQueued'
+                              : 'features.failed',
+                          ),
+                        ),
+                      )
+                    }
                     className="p-1 rounded-sm text-ink-muted hover:text-red-400 hover:bg-red-900/20 transition-colors"
                     title={t('memory.delete')}
                   >

@@ -49,20 +49,22 @@ if (useAuthStore.getState().accessToken) {
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const account = useAuthStore((s) => s.user?.id);
   const token = useAuthStore((s) => s.accessToken);
   if (!token) return <Navigate to="/login" replace />;
-  return <>{children}</>;
+  return <React.Fragment key={account}>{children}</React.Fragment>;
 }
 
 // Role gate layered on top of auth: a non-admin (or a user whose role is not yet
 // loaded) is redirected home. The server-side adminMiddleware is the real
 // enforcement; this only hides the UI.
 function AdminRoute({ children }: { children: React.ReactNode }) {
+  const account = useAuthStore((s) => s.user?.id);
   const token = useAuthStore((s) => s.accessToken);
   const role = useAuthStore((s) => s.user?.role);
   if (!token) return <Navigate to="/login" replace />;
   if (role !== 'admin') return <Navigate to="/" replace />;
-  return <>{children}</>;
+  return <React.Fragment key={account}>{children}</React.Fragment>;
 }
 
 const rootElement = document.getElementById('root');

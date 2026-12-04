@@ -1,26 +1,19 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { stubApiMethods } from '../test/api-methods.js';
 
 const getBlob = mock(async (_path: string) => new Blob(['x'], { type: 'image/png' }));
 const postForm = mock(async (_path: string, _form: FormData) => ({}) as unknown);
 const post = mock(async (_path: string, _body?: unknown) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: {
-    getBlob,
-    postForm,
-    post,
-    get: mock(async () => ({ documents: [], total: 0, conversations: [] })),
-    put: mock(async () => ({})),
-    patch: mock(async () => ({})),
-    delete: mock(async () => ({})),
-  },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({
+  getBlob,
+  postForm,
+  post,
+  get: mock(async () => ({ documents: [], total: 0, conversations: [] })),
+  put: mock(async () => ({})),
+  patch: mock(async () => ({})),
+  delete: mock(async () => ({})),
+});
 
 const { changeLanguage } = await import('../i18n/index.js');
 const { MessageAttachments } = await import('./MessageAttachments.js');
@@ -48,8 +41,6 @@ beforeEach(async () => {
   post.mockReset();
   await changeLanguage('en');
 });
-// The composer test leaves a sent message in the store, which outlives this
-// file; a later suite would render it against an api mock without getBlob.
 afterEach(() => {
   cleanup();
   useChatStore.setState({ messages: [], activeConversationId: null });

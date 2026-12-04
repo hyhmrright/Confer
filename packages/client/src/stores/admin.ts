@@ -1,6 +1,6 @@
-import { create } from 'zustand';
 import { api } from '../lib/api.js';
 import { captureError } from '../lib/error.js';
+import { createAccountStore } from './account-store.js';
 
 export interface AdminUser {
   id: string;
@@ -134,7 +134,7 @@ function makePaginatedLoader<R>(config: {
   };
 }
 
-export const useAdminStore = create<AdminState>((set, get) => {
+export const useAdminStore = createAccountStore<AdminState>((set, get) => {
   const usersLoader = makePaginatedLoader<AdminUserList>({
     endpoint: '/admin/users',
     loadingKey: 'loadingUsers',

@@ -1,24 +1,20 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { stubApiMethods } from '../test/api-methods.js';
 
 const post = mock(async (_path: string, _body?: unknown) => ({}) as unknown);
 const get = mock(async (_path: string) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: {
+stubApiMethods(
+  {
     post,
     get,
     put: mock(async () => ({})),
     patch: mock(async () => ({})),
     delete: mock(async () => ({})),
   },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => 'test-token'),
-}));
+  'test-token',
+);
 const { changeLanguage } = await import('../i18n/index.js');
 const { DemoPage } = await import('./DemoPage.js');
 const { AnswerFeedback } = await import('./AnswerFeedback.js');

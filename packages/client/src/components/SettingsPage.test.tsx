@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Every settings tab loads through the HTTP layer on mount. Resolve each call
 // with an empty-but-valid shape so the tabs render their real markup instead of
@@ -36,20 +37,15 @@ const get = mock(async (path: string) => {
   }
   return {};
 });
-mock.module('../lib/api.js', () => ({
-  api: {
+stubApiMethods(
+  {
     get,
     post: mock(async () => ({})),
     put: mock(async () => ({})),
-    del: mock(async () => ({})),
+    delete: mock(async () => ({})),
   },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => 'test-token'),
-}));
+  'test-token',
+);
 
 await import('../i18n/index.js');
 const { SettingsPage } = await import('./SettingsPage.js');

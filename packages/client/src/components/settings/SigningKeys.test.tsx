@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { stubApiMethods } from '../../test/api-methods.js';
 
 const keys = [
   {
@@ -19,21 +20,13 @@ const get = mock(async (path: string) =>
   path === '/users/me/keys' ? { keys } : { documents: [], total: 0 },
 );
 const post = mock(async (_path: string, _body?: unknown) => ({}) as unknown);
-mock.module('../../lib/api.js', () => ({
-  api: {
-    get,
-    post,
-    put: mock(async () => ({})),
-    patch: mock(async () => ({})),
-    delete: mock(async () => ({})),
-  },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({
+  get,
+  post,
+  put: mock(async () => ({})),
+  patch: mock(async () => ({})),
+  delete: mock(async () => ({})),
+});
 
 const { changeLanguage } = await import('../../i18n/index.js');
 const { SigningKeys } = await import('./SigningKeys.js');

@@ -668,3 +668,20 @@ export const peerCredentials = pgTable(
   },
   (t) => [uniqueIndex('idx_peer_credentials_owner_peer').on(t.user_id, t.peer_id)],
 );
+
+// The request and recovery worker claim the same row before applying a change.
+// The vector is retained only until both stores acknowledge this operation.
+export const pendingMemoryChanges = pgTable('pending_memory_changes', {
+  memory_id: char('memory_id', { length: 26 }).primaryKey(),
+  operation_id: char('operation_id', { length: 26 }).notNull(),
+  user_id: char('user_id', { length: 26 })
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  change: jsonb('change').$type<import('../lib/memory-change.js').MemoryChange>().notNull(),
+});
+
+export const documentCleanup = pgTable('document_cleanup', {
+  whole_base: boolean('whole_base').notNull().default(false),
+  id: char('id', { length: 26 }).primaryKey(),
+  storage_key: text('storage_key'),
+});

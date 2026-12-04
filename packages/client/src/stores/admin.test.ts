@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Mock the full api namespace so store logic is tested without a backend.
 // (Partial stubs leak across files — keep every method, per the project gotcha.)
@@ -8,15 +9,7 @@ const patch = mock(async (_path: string, _body: unknown) => ({}) as unknown);
 const put = mock(async (_path: string, _body: unknown) => ({}) as unknown);
 const del = mock(async (_path: string) => ({}) as unknown);
 const postForm = mock(async (_path: string, _form: FormData) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get, post, patch, put, delete: del, postForm },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({ get, post, patch, put, delete: del, postForm });
 
 const { useAdminStore } = await import('./admin.js');
 

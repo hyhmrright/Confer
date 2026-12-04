@@ -1,6 +1,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db/connection.js';
-import { agentMemories } from '../db/schema.js';
+import { agentMemories, pendingMemoryChanges } from '../db/schema.js';
+import { runDetached } from './background.js';
 import { type EmbeddingProvider, providerModel } from './embedding.js';
 import { toUUID } from './qdrant.js';
 import {
@@ -18,7 +19,7 @@ const MEMORY_SOURCES = ['manual', 'auto', 'a2a'] as const;
 
 /**
  * Where a durable memory came from. Stored on the Postgres row and mirrored
- * into the Qdrant payload so recall can see it without a second query.
+ * into the Qdrant payload so vectors retain their provenance.
  *
  * `a2a` exists because an inbound peer question is distilled into the owner's
  * memory exactly like their own conversations are, and the two must not read
@@ -73,21 +74,23 @@ export async function upsertMemory(input: UpsertMemoryInput): Promise<void> {
   ]);
 }
 
-export async function searchMemories(
+async function memoryPage(
   vector: number[],
   userId: string,
   topK = 5,
   minScore = 0.3,
   provider?: EmbeddingProvider,
-): Promise<MemoryHit[]> {
+  offset = 0,
+) {
   const mustFilters: unknown[] = [{ key: 'user_id', match: { value: userId } }];
   if (provider) mustFilters.push(providerMatchFilter(provider));
 
   const result = await searchQdrantCollection(COLLECTION, vector, topK, {
     filter: { must: mustFilters },
     scoreThreshold: minScore,
+    offset,
   });
-  return result
+  const hits = result
     .filter((r) => typeof r.payload.memory_id === 'string' && typeof r.payload.text === 'string')
     .map((r) => ({
       memoryId: r.payload.memory_id as string,
@@ -95,6 +98,47 @@ export async function searchMemories(
       score: r.score,
       source: asMemorySource(r.payload.source),
     }));
+  return { hits, count: result.length };
+}
+
+export async function searchMemories(
+  vector: number[],
+  userId: string,
+  topK = 5,
+  minScore = 0.3,
+  provider?: EmbeddingProvider,
+): Promise<MemoryHit[]> {
+  return (await memoryPage(vector, userId, topK, minScore, provider)).hits;
+}
+
+// A pending create may have published its vector before its SQL row commits.
+// Read both tables in one snapshot before reclaiming immutable, never-reused IDs.
+async function reclaimOrphans(ids: string[], owner: string) {
+  const db = getDb();
+  const protectedIds = await db
+    .select({ id: agentMemories.id })
+    .from(agentMemories)
+    .where(and(eq(agentMemories.user_id, owner), inArray(agentMemories.id, ids)))
+    .union(
+      db
+        .select({ id: pendingMemoryChanges.memory_id })
+        .from(pendingMemoryChanges)
+        .where(
+          and(
+            eq(pendingMemoryChanges.user_id, owner),
+            inArray(pendingMemoryChanges.memory_id, ids),
+          ),
+        ),
+    );
+  const keep = new Set(protectedIds.map((row) => row.id));
+  const missing = ids.filter((id) => !keep.has(id));
+  if (missing.length)
+    await deleteQdrantPoints(COLLECTION, {
+      must: [
+        { key: 'user_id', match: { value: owner } },
+        { key: 'memory_id', match: { any: missing } },
+      ],
+    });
 }
 
 // Older gateways acknowledged some deletions while their vectors survived.
@@ -106,22 +150,37 @@ export async function searchLiveMemories(
   minScore = 0.3,
   provider?: EmbeddingProvider,
 ): Promise<MemoryHit[]> {
-  const hits = await searchMemories(vector, userId, topK, minScore, provider);
-  if (!hits.length) return [];
-  const rows = await getDb()
-    .select({ id: agentMemories.id, content: agentMemories.content })
-    .from(agentMemories)
-    .where(
-      and(
-        eq(agentMemories.user_id, userId),
-        inArray(
-          agentMemories.id,
-          hits.map((hit) => hit.memoryId),
-        ),
-      ),
+  const result: MemoryHit[] = [];
+  const missing = new Set<string>();
+  const pageSize = Math.max(8, topK);
+  const budget = Math.max(512, topK);
+  for (let offset = 0; offset < budget && result.length < topK; offset += pageSize) {
+    const limit = Math.min(pageSize, budget - offset);
+    const { hits, count } = await memoryPage(vector, userId, limit, minScore, provider, offset);
+    if (hits.length) {
+      const rows = await getDb()
+        .select({ id: agentMemories.id, content: agentMemories.content })
+        .from(agentMemories)
+        .where(
+          and(
+            eq(agentMemories.user_id, userId),
+            inArray(
+              agentMemories.id,
+              hits.map((hit) => hit.memoryId),
+            ),
+          ),
+        );
+      const live = new Map(rows.map((row) => [row.id, row.content]));
+      for (const hit of hits) if (!live.has(hit.memoryId)) missing.add(hit.memoryId);
+      result.push(...hits.filter((hit) => live.get(hit.memoryId) === hit.text));
+    }
+    if (count < limit) break;
+  }
+  if (missing.size)
+    runDetached(reclaimOrphans([...missing], userId), () =>
+      console.warn('Orphan memory cleanup will retry on search'),
     );
-  const live = new Map(rows.map((row) => [row.id, row.content]));
-  return hits.filter((hit) => live.get(hit.memoryId) === hit.text);
+  return result.slice(0, topK);
 }
 
 // Delete one memory by id (memoryId required), or all of a user's memories
