@@ -250,7 +250,7 @@ jobs:
         # The APK is still built and still uploaded as a workflow artifact on a
         # rehearsal; only the release attachment is skipped.
         if: ${{ !inputs.dry_run && startsWith(needs.prepare.outputs.tag, 'v') }}
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           # Match the desktop job: draft on tag push, published on re-release.
           draft: ${{ github.event_name != 'workflow_dispatch' }}
