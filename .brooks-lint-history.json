@@ -56,5 +56,16 @@
       "suggestion": 0
     },
     "scope": "Confer dev@746b44a; repository-wide scan with focused review of consult correlation, chat streaming, backup locking, provider SSE and CLI startup"
+  },
+  {
+    "date": "2026-12-05",
+    "mode": "Test Quality Review",
+    "score": 54,
+    "findings": {
+      "critical": 1,
+      "warning": 6,
+      "suggestion": 1
+    },
+    "scope": "Confer dev@f8205d9; 7 workspaces, 135 Bun test files, Rust cache, backup and MCP smoke checks, CI; full inventory and targeted behavioral witnesses"
   }
 ]
