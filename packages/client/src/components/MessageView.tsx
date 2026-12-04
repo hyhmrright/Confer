@@ -215,7 +215,7 @@ export function MessageView() {
                     <span className="shrink-0">{t('message.uploading')}</span>
                   )}
                   {u.status === 'error' && (
-                    <span className="shrink-0">{t('message.uploadFailed')}</span>
+                    <span role="alert">{t(`message.${u.errorKey ?? 'uploadFailed'}`)}</span>
                   )}
                   <button
                     type="button"

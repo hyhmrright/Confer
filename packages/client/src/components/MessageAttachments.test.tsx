@@ -78,6 +78,15 @@ describe('composer', () => {
     globalThis.fetch = realFetch;
   });
 
+  test('shows the reason when the gateway refuses an attachment', async () => {
+    useChatStore.setState({ activeConversationId: 'c1', messages: [] });
+    postForm.mockRejectedValueOnce(Object.assign(new Error(), { code: 'unsupported_format' }));
+    const { container } = render(<MessageView />);
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File(['x'], 'photo.heic')] } });
+    expect(await screen.findByText('Unsupported file format')).toBeTruthy();
+  });
+
   test('uploads a picked file at once, and sends it with the message by id', async () => {
     useChatStore.setState({ activeConversationId: 'c1', messages: [], streaming: false });
     postForm.mockResolvedValueOnce({ attachment: meta('att-1', 'cat.png', 'image/png') });

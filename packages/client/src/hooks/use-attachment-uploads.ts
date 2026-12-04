@@ -1,5 +1,6 @@
 import { type ChangeEvent, type RefObject, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
+import { CHAT_IMAGE_LIMIT, prepareChatImage } from '../lib/prepare-chat-image.js';
 import type { AttachmentMeta } from '../stores/chat.js';
 
 /** The gateway's limit per message. */
@@ -13,6 +14,7 @@ export interface PendingUpload {
   key: string;
   name: string;
   status: 'uploading' | 'done' | 'error';
+  errorKey?: 'uploadImageLimit' | 'uploadDocumentLimit' | 'uploadFormat';
   meta?: AttachmentMeta;
 }
 
@@ -44,12 +46,40 @@ export function useAttachmentUploads(): AttachmentUploads {
     for (const file of files) {
       const key = `${file.name}:${file.size}:${Math.random()}`;
       setUploads((list) => [...list, { key, name: file.name, status: 'uploading' }]);
-      const form = new FormData();
-      form.append('file', file);
-      api
-        .postForm<{ attachment: AttachmentMeta }>('/attachments', form)
-        .then(({ attachment }) => patch(key, { status: 'done', meta: attachment }))
-        .catch(() => patch(key, { status: 'error' }));
+      const upload = async () => {
+        const image = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type);
+        let prepared: File;
+        try {
+          prepared = await prepareChatImage(file);
+        } catch {
+          patch(key, { status: 'error', errorKey: 'uploadImageLimit' });
+          return;
+        }
+        const limitKey = image ? 'uploadImageLimit' : 'uploadDocumentLimit';
+        if (prepared.size > (image ? CHAT_IMAGE_LIMIT : 10 * 1024 * 1024)) {
+          patch(key, { status: 'error', errorKey: limitKey });
+          return;
+        }
+        const form = new FormData();
+        form.append('file', prepared);
+        try {
+          const { attachment } = await api.postForm<{ attachment: AttachmentMeta }>(
+            '/attachments',
+            form,
+          );
+          patch(key, { status: 'done', meta: attachment });
+        } catch (error) {
+          const code = error && typeof error === 'object' && 'code' in error ? error.code : null;
+          const errorKey =
+            code === 'unsupported_format'
+              ? 'uploadFormat'
+              : code === 'file_too_large'
+                ? limitKey
+                : undefined;
+          patch(key, { status: 'error', errorKey });
+        }
+      };
+      void upload();
     }
   };
 
