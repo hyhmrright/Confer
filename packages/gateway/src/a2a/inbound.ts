@@ -1,6 +1,6 @@
 import { parsePolicyConfig } from '@confer/agent-runtime';
 import { domainFromDid } from '@confer/identity';
-import { AppError, newId } from '@confer/shared';
+import { AppError, isValidId, newId } from '@confer/shared';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../db/connection.js';
@@ -146,6 +146,27 @@ export async function admitInboundMessage(params: InboundMessageParams): Promise
     message.type !== 'question' && cited.success
       ? cited.data.map((cite) => ({ ...cite, trust_level: 'unverified' }))
       : [];
+  const rawQuestionId = message.context?.question_id;
+  const questionId =
+    typeof rawQuestionId === 'string' && isValidId(rawQuestionId) ? rawQuestionId : undefined;
+  // Only link to an outgoing question inside the thread already verified for this owner and peer.
+  let replyTo: string | undefined;
+  if (questionId && message.type !== 'question') {
+    const [question] = await db
+      .select({ id: messages.id })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.id, questionId),
+          eq(messages.conversation_id, conversationId),
+          eq(messages.sender_type, 'user'),
+          eq(messages.sender_id, targetAgent.user_id),
+          eq(messages.via, 'a2a'),
+        ),
+      )
+      .limit(1);
+    replyTo = question?.id;
+  }
   const messageId = newId();
   await db.insert(messages).values({
     id: messageId,
@@ -157,6 +178,8 @@ export async function admitInboundMessage(params: InboundMessageParams): Promise
     sender_did: senderDid,
     content_type: 'text',
     content: message.content,
+    in_reply_to: replyTo,
+    content_json: { a2a_type: message.type, has_question_id: rawQuestionId !== undefined },
     language: message.language,
     // The LOCAL thread. `thread_root` is char(26) and indexed for our own
     // conversation ids; storing the peer's raw thread id put a foreign — and
@@ -174,7 +197,7 @@ export async function admitInboundMessage(params: InboundMessageParams): Promise
       sender_type: 'peer_agent',
       sender_id: peer.id,
       content: message.content,
-      in_reply_to: threadId,
+      in_reply_to: replyTo,
       citations: peerCitations.map((cite) => ({
         source: `${cite.doc_name}（${cite.kb_name}）`,
         passage: cite.excerpt,
@@ -207,6 +230,7 @@ export async function admitInboundMessage(params: InboundMessageParams): Promise
       senderDid,
       conversationId,
       peerThreadId: threadId,
+      questionId,
       inboundMessageId: messageId,
       content: message.content,
     });
@@ -234,6 +258,7 @@ export async function admitInboundMessage(params: InboundMessageParams): Promise
         messageContent: message.content,
         conversationId,
         peerThreadId: threadId,
+        questionId,
         inboundMessageId: messageId,
         language: message.language,
       }),

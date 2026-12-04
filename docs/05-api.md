@@ -584,7 +584,7 @@ Content-Type: application/json
 
 ### GET `/api/v1/consult/:conversationId/reply?after=:messageId&wait=:seconds`
 
-长轮询等待 peer 的异步回复（peer 经入站 `/a2a/v1/messages` 携 `thread_id` 返回，gateway 按 `thread_id` 挂回本线程）。`wait` 上限 55s。
+长轮询等待 peer 的异步回复（peer 经入站 `/a2a/v1/messages` 携 `thread_id` 返回，gateway 按 `thread_id` 挂回本线程）。`wait` 上限 55s。指定 `after` 时按问题 ID 匹配。旧版对端只回传线程 ID 时，顺序咨询仍可匹配，并发且无法唯一归属的答复保留在线程历史中，对应轮询返回 `pending`。
 
 - `200 { status: "answered", message }` — 收到回复
 - `200 { status: "pending" }` — 超时仍无回复，可稍后再轮询

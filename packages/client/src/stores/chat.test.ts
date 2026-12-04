@@ -427,7 +427,8 @@ describe('chat store', () => {
   // it is normally already in `messages`. finalizeAgent appended regardless,
   // which rendered every single answer twice until the user reloaded.
   test('sendMessage does not re-append a reply the WebSocket already delivered', async () => {
-    const sse = 'event: token\ndata: {"text":"hi"}\n\nevent: done\ndata: {"message_id":"a1"}\n\n';
+    const sse =
+      'event: token\ndata: {"text":"hi"}\n\nevent: citation\ndata: {"source":"Doc","passage":"proof"}\n\nevent: done\ndata: {"message_id":"a1"}\n\n';
     const realFetch = globalThis.fetch;
     globalThis.fetch = mock(
       async () => new Response(sse, { status: 200 }),
@@ -448,6 +449,9 @@ describe('chat store', () => {
 
     const { messages, streaming } = useChatStore.getState();
     expect(messages.filter((m) => m.id === 'a1')).toHaveLength(1);
+    expect(messages.find((m) => m.id === 'a1')?.citations).toEqual([
+      { source: 'Doc', passage: 'proof' },
+    ]);
     expect(streaming).toBe(false);
   });
 

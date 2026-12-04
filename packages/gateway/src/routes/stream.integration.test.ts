@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { newId } from '@confer/shared';
 import { eq } from 'drizzle-orm';
 import { getDb } from '../db/connection.js';
@@ -340,6 +340,39 @@ describe('GET /stream is idempotent per message', () => {
       .from(messages)
       .where(eq(messages.in_reply_to, msgId));
     expect(replies).toHaveLength(1);
+  });
+
+  test('an expired turn finishing cannot release its active replacement', async () => {
+    const { convId, msgId } = await seedTurn();
+    const turns: ReadableStreamDefaultController<Uint8Array>[] = [];
+    restoreFetch = mockFetch((url) => {
+      if (!url.includes('/chat/completions')) return undefined;
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            turns.push(controller);
+            if (turns.length > 2) controller.close();
+          },
+        }),
+      );
+    });
+    const start = () =>
+      get(`/api/v1/stream/${convId}/${msgId}`, { token: user.token }).then((r) => r.text());
+    const first = start();
+    while (!turns[0]) await Bun.sleep(5);
+    const clock = spyOn(Date, 'now').mockReturnValue(Date.now() + 300001);
+    try {
+      const replacement = start();
+      while (!turns[1]) await Bun.sleep(5);
+      turns[0].error(new Error('old stream closed'));
+      await first;
+      expect(await start()).toContain('already_generating');
+      turns[1].error(new Error('replacement closed'));
+      await replacement;
+    } finally {
+      clock.mockRestore();
+      for (const turn of turns) turn.error(new Error('test finished'));
+    }
   });
 
   test('declines a second turn while the first is still running', async () => {

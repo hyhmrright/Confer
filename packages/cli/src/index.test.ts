@@ -11,6 +11,7 @@ import {
   stopFlags,
   storedDomain,
   validateDomain,
+  waitForHealth,
   withEnvValue,
 } from './index.js';
 
@@ -36,6 +37,7 @@ describe('parseArgs', () => {
   });
 
   test('reads flags written either way', () => {
+    expect(ok(['--dir=/tmp/a=b'])).toEqual(ok(['--dir', '/tmp/a=b']));
     expect(ok(['--port=8080']).port).toBe(8080);
     expect(ok(['--port', '8080']).port).toBe(8080);
   });
@@ -320,3 +322,16 @@ describe('the TLS overlay the CLI ships', () => {
     expect(overlay).not.toContain('${PUBLIC_HOST:-');
   });
 });
+
+test('startup deadline includes a connection that never returns headers', async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: () => new Promise<Response>(() => {}),
+  });
+  try {
+    expect(await waitForHealth(server.url.href, 80)).toBe(false);
+  } finally {
+    server.stop(true);
+  }
+}, 1500);

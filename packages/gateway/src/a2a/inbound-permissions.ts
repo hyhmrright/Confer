@@ -105,6 +105,7 @@ export interface A2AQuestionScope {
   // The thread id the PEER used. Their conversation id, meaningless locally,
   // kept only so the reply can be addressed in terms they recognise.
   peer_thread_id?: string;
+  question_id?: string;
 }
 
 export interface HoldA2AQuestionParams {
@@ -114,6 +115,7 @@ export interface HoldA2AQuestionParams {
   senderDid: string;
   conversationId: string;
   peerThreadId?: string;
+  questionId?: string;
   inboundMessageId: string;
   content: string;
 }
@@ -131,6 +133,7 @@ export function holdA2AQuestion(params: HoldA2AQuestionParams): Promise<void> {
     agent_id: params.agentId,
     content: params.content.slice(0, 500),
     peer_thread_id: params.peerThreadId,
+    question_id: params.questionId,
   };
 
   return requestPeerPermission({

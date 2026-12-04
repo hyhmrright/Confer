@@ -80,15 +80,14 @@ async function memoryPage(
   topK = 5,
   minScore = 0.3,
   provider?: EmbeddingProvider,
-  offset = 0,
+  seen: string[] = [],
 ) {
   const mustFilters: unknown[] = [{ key: 'user_id', match: { value: userId } }];
   if (provider) mustFilters.push(providerMatchFilter(provider));
 
   const result = await searchQdrantCollection(COLLECTION, vector, topK, {
-    filter: { must: mustFilters },
+    filter: { must: mustFilters, ...(seen.length ? { must_not: [{ has_id: seen }] } : {}) },
     scoreThreshold: minScore,
-    offset,
   });
   const hits = result
     .filter((r) => typeof r.payload.memory_id === 'string' && typeof r.payload.text === 'string')
@@ -98,7 +97,7 @@ async function memoryPage(
       score: r.score,
       source: asMemorySource(r.payload.source),
     }));
-  return { hits, count: result.length };
+  return { hits, ids: result.map((point) => point.id) };
 }
 
 export async function searchMemories(
@@ -154,9 +153,13 @@ export async function searchLiveMemories(
   const missing = new Set<string>();
   const pageSize = Math.max(8, topK);
   const budget = Math.max(512, topK);
-  for (let offset = 0; offset < budget && result.length < topK; offset += pageSize) {
-    const limit = Math.min(pageSize, budget - offset);
-    const { hits, count } = await memoryPage(vector, userId, limit, minScore, provider, offset);
+  // Tied scores may change order across searches. Exclude actual point IDs
+  // (including malformed payloads) so pages stay disjoint under the same budget.
+  const seen: string[] = [];
+  while (seen.length < budget && result.length < topK) {
+    const limit = Math.min(pageSize, budget - seen.length);
+    const { hits, ids } = await memoryPage(vector, userId, limit, minScore, provider, seen);
+    seen.push(...ids);
     if (hits.length) {
       const rows = await getDb()
         .select({ id: agentMemories.id, content: agentMemories.content })
@@ -174,7 +177,7 @@ export async function searchLiveMemories(
       for (const hit of hits) if (!live.has(hit.memoryId)) missing.add(hit.memoryId);
       result.push(...hits.filter((hit) => live.get(hit.memoryId) === hit.text));
     }
-    if (count < limit) break;
+    if (ids.length < limit) break;
   }
   if (missing.size)
     runDetached(reclaimOrphans([...missing], userId), () =>

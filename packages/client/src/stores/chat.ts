@@ -402,7 +402,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
           // already arrived via addMessage. Appending unconditionally rendered
           // every answer twice until the next reload.
           messages: s.messages.some((m) => m.id === agentMsg.id)
-            ? s.messages
+            ? s.messages.map((message) =>
+                message.id === messageId && agentMsg.citations
+                  ? { ...message, citations: agentMsg.citations }
+                  : message,
+              )
             : [...s.messages, agentMsg],
           streaming: false,
           streamContent: '',

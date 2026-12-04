@@ -10,6 +10,7 @@ export interface DeliverConsultInput {
   userId: string;
   peerId: string;
   conversationId: string;
+  questionId: string;
   content: string;
 }
 
@@ -44,7 +45,11 @@ export async function deliverConsult(
       from: agent.did,
       to: peer.did,
       thread_id: input.conversationId,
-      message: { type: 'question', content: input.content },
+      message: {
+        type: 'question',
+        content: input.content,
+        context: { question_id: input.questionId },
+      },
     },
     key.value,
     await outboundCapability(input.userId, input.peerId),

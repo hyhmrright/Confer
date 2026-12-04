@@ -254,30 +254,46 @@ describe('consult', () => {
     const sent = await post(`${CONSULT}/${peerId}`, { token: user.token, body: { question: 'q' } });
     const { conversation_id, message_id } = await sent.json();
 
-    // Peer's signed async answer carrying thread_id = conversation_id.
-    const signed = await signRequest(
-      new Request('http://localhost/a2a/v1/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          from: PEER_DID,
-          to: myAgentDid,
-          thread_id: conversation_id,
-          message: { type: 'answer', content: 'Use AES-256-GCM and rotate quarterly.' },
+    async function answer(content: string, questionId?: string) {
+      // Peer's signed async answer carrying thread_id = conversation_id.
+      const signed = await signRequest(
+        new Request('http://localhost/a2a/v1/messages', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            from: PEER_DID,
+            to: myAgentDid,
+            thread_id: conversation_id,
+            message: { type: 'answer', content, context: { question_id: questionId } },
+          }),
         }),
-      }),
-      peerKp.privateKey,
-      PEER_KEY_ID,
-    );
-    const inboundRes = await app.request(signed);
-    expect(inboundRes.status).toBe(201);
-
-    const res = await get(`${CONSULT}/${conversation_id}/reply?after=${message_id}&wait=3`, {
-      token: user.token,
-    });
-    const body = await res.json();
-    expect(body.status).toBe('answered');
-    expect(body.message.content).toContain('AES-256-GCM');
+        peerKp.privateKey,
+        PEER_KEY_ID,
+      );
+      const inboundRes = await app.request(signed);
+      expect(inboundRes.status).toBe(201);
+    }
+    const poll = async (id: string) =>
+      (
+        await get(`${CONSULT}/${conversation_id}/reply?after=${id}&wait=0`, { token: user.token })
+      ).json();
+    await answer('legacy sequential answer');
+    expect((await poll(message_id)).message.content).toBe('legacy sequential answer');
+    const ask = async (question: string) =>
+      (await (await post(`${CONSULT}/${peerId}`, { token: user.token, body: { question } })).json())
+        .message_id as string;
+    const first = await ask('first');
+    const second = await ask('second');
+    await answer('second answer', second);
+    expect((await poll(first)).status).toBe('pending');
+    await answer('first answer', first);
+    expect((await poll(first)).message.content).toBe('first answer');
+    expect((await poll(second)).message.content).toBe('second answer');
+    const third = await ask('third');
+    const fourth = await ask('fourth');
+    await answer('unattributed legacy answer');
+    expect((await poll(third)).status).toBe('pending');
+    expect((await poll(fourth)).status).toBe('pending');
   });
 
   test('non-numeric wait does not hang (returns pending promptly)', async () => {
