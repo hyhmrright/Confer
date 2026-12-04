@@ -45,5 +45,16 @@
       "suggestion": 0
     },
     "scope": "Confer dev@c97c042; all 7 workspaces; branch diff against local main"
+  },
+  {
+    "date": "2026-12-05",
+    "mode": "PR Review",
+    "score": 55,
+    "findings": {
+      "critical": 0,
+      "warning": 9,
+      "suggestion": 0
+    },
+    "scope": "Confer dev@746b44a; repository-wide scan with focused review of consult correlation, chat streaming, backup locking, provider SSE and CLI startup"
   }
 ]
