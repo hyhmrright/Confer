@@ -5,15 +5,26 @@ const get = mock(async (_path: string) => ({ memories: [] }) as unknown);
 const post = mock(async (_path: string, _body: unknown) => ({}) as unknown);
 const patch = mock(async (_path: string, _body: unknown) => ({}) as unknown);
 const del = mock(async (_path: string) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get, post, patch, delete: del },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+const originalFetch = globalThis.fetch;
+beforeEach(() => {
+  globalThis.fetch = (async (url, init) => {
+    const path = String(url).replace('/api/v1', '');
+    const method = init?.method;
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+    const data =
+      method === 'POST'
+        ? await post(path, body)
+        : method === 'PATCH'
+          ? await patch(path, body)
+          : method === 'DELETE'
+            ? await del(path)
+            : await get(path);
+    return Response.json(data ?? {});
+  }) as typeof fetch;
+});
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
 
 const { useMemoriesStore } = await import('./memories.js');
 
@@ -97,4 +108,25 @@ describe('memories store', () => {
     expect(del).toHaveBeenCalledWith('/memories/m1');
     expect(useMemoriesStore.getState().memories.map((m) => m.id)).toEqual(['m2']);
   });
+});
+
+test('an old account response cannot overwrite the new account or clear its loading state', async () => {
+  const { useAuthStore } = await import('./auth.js');
+  const user = (id: string) => ({ id, username: id, did: `did:web:${id}` });
+  useAuthStore.setState({ user: user('A') });
+  const late = Promise.withResolvers<unknown>();
+  get.mockImplementationOnce(() => late.promise);
+  const oldLoad = useMemoriesStore.getState().loadMemories();
+  useAuthStore.getState().logout();
+  useAuthStore.setState({ user: user('B') });
+  const current = Promise.withResolvers<unknown>();
+  get.mockImplementationOnce(() => current.promise);
+  const newLoad = useMemoriesStore.getState().loadMemories();
+  late.resolve({ memories: [mem('private-A')] });
+  await oldLoad;
+  expect(useMemoriesStore.getState()).toMatchObject({ memories: [], loading: true });
+  current.resolve({ memories: [mem('current-B')] });
+  await newLoad;
+  expect(useMemoriesStore.getState().memories[0]?.id).toBe('current-B');
+  useAuthStore.getState().logout();
 });

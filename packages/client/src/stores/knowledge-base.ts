@@ -1,6 +1,6 @@
-import { create } from 'zustand';
 import { api } from '../lib/api.js';
 import { appendNew, prependNew } from '../lib/list.js';
+import { createAccountStore } from './account-store.js';
 
 export interface KnowledgeBase {
   id: string;
@@ -75,7 +75,7 @@ function omitKey<T>(record: Record<string, T>, key: string): Record<string, T> {
   return Object.fromEntries(Object.entries(record).filter(([k]) => k !== key));
 }
 
-export const useKbStore = create<KbState>((set, get) => ({
+export const useKbStore = createAccountStore<KbState>((set, get, current) => ({
   kbs: [],
   documents: {},
   documentsTotal: {},
@@ -179,6 +179,7 @@ export const useKbStore = create<KbState>((set, get) => ({
         void (async () => {
           for (let i = 0; i < 20; i++) {
             await new Promise((resolve) => setTimeout(resolve, 1500));
+            if (!current()) return;
             let page: DocumentList;
             try {
               page = await docsPage(kbId, 0);

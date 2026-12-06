@@ -33,7 +33,7 @@ bun run eval:rag             # retrieval evaluation; requires a real embedding k
 
 Unit tests are pure (no infra). Gateway route tests (`*.integration.test.ts`) drive the real Hono app against a real Postgres + Qdrant + MinIO test stack (`docker-compose.test.yml`, isolated on ports 5433/6335/9002); embedding/LLM/DID calls are mocked. Run `bun run test:setup` once, then `bun run test`.
 
-Client component tests (`packages/client/src/components/*.test.tsx`) render for real — `packages/client/bunfig.toml` preloads `src/test/setup-dom.ts` (happy-dom globals) and they drive components through `@testing-library/react`. Mock `../lib/api.js` (and `../lib/ws.js` for `ChatLayout`), matching the exact paths the stores call, longest prefix first — otherwise a store lands `undefined` in state and the component throws with no error boundary to catch it.
+Client component tests (`packages/client/src/components/*.test.tsx`) render for real — `packages/client/bunfig.toml` preloads `src/test/setup-dom.ts` (happy-dom globals) and they drive components through `@testing-library/react`. Client test files run with Bun isolation. Stub HTTP transport or individual methods with `src/test/api-methods.ts` so real session and error exports remain available.
 
 ## Architecture
 
@@ -138,7 +138,7 @@ Determine which packages changed and run only the necessary steps:
 
 Run from the repo root. Deployment happens **before** commit & push (not after).
 
-`deploy.sh` runs `bun run build`, rebuilds those images and restarts them, but first re-tags the image each service is about to replace as `:previous` — `docker compose build` overwrites `:latest` in place, so the outgoing image otherwise loses its name and the next prune reclaims it, which is how this stack spent its whole life with no way back from a bad deploy. `./infra/rollback.sh [service...]` undoes one by pointing `:latest` back at `:previous` and recreating the containers. It reverts **code only**: migrations are forward-only, so rolling an image back does not undo a migration that deploy applied. Both scripts read image names out of `docker-compose.prod.yml`, where they are declared explicitly rather than derived from compose's `<project>-<service>` rule.
+`deploy.sh` runs `bun run build`, rebuilds those images and restarts them, temporarily retaining the running images under `:deploy-base`. Only after the replacement services pass health checks are the outgoing images promoted to `:previous`. `./infra/rollback.sh [service...]` undoes one by pointing `:latest` back at `:previous` and recreating the containers. It reverts **code only**: migrations are forward-only, so rolling an image back does not undo a migration that deploy applied. Both scripts read image names out of `docker-compose.prod.yml`, where they are declared explicitly rather than derived from compose's `<project>-<service>` rule.
 
 `deploy.sh` builds without `--pull`, and both Dockerfiles sit on a floating Bun tag — `oven/bun:1-alpine` for the gateway, `oven/bun:1` for the client's build stage — so a cached base image keeps whatever Bun it was pulled with. **Raising the Bun version therefore needs `docker pull` on both first**, or the containers ship the old runtime against a lockfile the new one generated — silently, because `bun install --frozen-lockfile` still succeeds across a minor. Verify with `docker compose -f docker-compose.prod.yml exec gateway bun --version`, not by reading the Dockerfile.
 

@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { newId } from '@confer/shared';
 import { getDb } from '../db/connection.js';
-import { agentMemories } from '../db/schema.js';
+import { agentMemories, pendingMemoryChanges } from '../db/schema.js';
+import { settleDetached } from '../lib/background.js';
 import { VECTOR_SIZE } from '../lib/embedding.js';
-import { ensureMemoryCollection, searchMemories, upsertMemory } from '../lib/memory-store.js';
+import { retryIndexWork } from '../lib/index-recovery.js';
+import {
+  ensureMemoryCollection,
+  searchLiveMemories,
+  searchMemories,
+  upsertMemory,
+} from '../lib/memory-store.js';
+import { applyMemoryChange } from '../lib/memory-writes.js';
 import {
   del,
   get,
@@ -87,10 +95,34 @@ describe('memories', () => {
     });
     expect(await searchMemories(vector, user.id, 5, 0.3)).toHaveLength(1);
 
+    const restore = mockFetch((url) =>
+      url.includes('/points/delete') ? new Response('', { status: 503 }) : undefined,
+    );
+    try {
+      expect((await del(`${BASE}/${id}`, { token: user.token })).status).toBe(503);
+      expect(
+        (await (await get(BASE, { token: user.token })).json()).memories.map(
+          (m: { id: string }) => m.id,
+        ),
+      ).toContain(id);
+    } finally {
+      restore();
+    }
+
     const removed = await del(`${BASE}/${id}`, { token: user.token });
     expect(removed.status).toBe(200);
 
     expect(await searchMemories(vector, user.id, 5, 0.3)).toHaveLength(0);
+    // A historical orphan must also be invisible to recall.
+    await upsertMemory({
+      memoryId: id,
+      userId: user.id,
+      text: 'Fact',
+      vector,
+      provider: 'openai',
+      source: 'auto',
+    });
+    expect(await searchLiveMemories(vector, user.id)).toEqual([]);
   });
 });
 
@@ -180,6 +212,177 @@ describe('memories (real Qdrant, mocked embeddings)', () => {
     );
     const hits = await searchMemories(vectorFor('Hengxin ships in three weeks'), user.id, 5, 0.3);
     expect(hits.map((h) => h.text)).toEqual(['Hengxin ships in three weeks']);
+  });
+
+  test('concurrent content edits can all reach embedding while the provider is paused', async () => {
+    const docs = Array.from({ length: 12 }, () => ({
+      id: newId(),
+      user_id: user.id,
+      title: 'note',
+      content: 'before',
+    }));
+    await getDb().insert(agentMemories).values(docs);
+    const gate = Promise.withResolvers<void>();
+    const entered = Promise.withResolvers<void>();
+    let waiting = 0;
+    const restore = mockFetch((url) => {
+      if (!url.includes('/embeddings')) return undefined;
+      if (++waiting === docs.length) entered.resolve();
+      return gate.promise.then(() =>
+        Response.json({ data: [{ index: 0, embedding: vectorFor('after') }] }),
+      );
+    });
+    const requests = Promise.all(
+      docs.map((doc) =>
+        patch(`${BASE}/${doc.id}`, { token: user.token, body: { content: 'after' } }),
+      ),
+    );
+    const timer = setTimeout(
+      () => entered.reject(new Error('Edits held the SQL pool while embedding')),
+      2500,
+    );
+    try {
+      await entered.promise;
+      expect(await getDb().select().from(agentMemories)).toHaveLength(12);
+    } finally {
+      clearTimeout(timer);
+      gate.resolve();
+      restore();
+      await requests;
+    }
+    expect((await requests).every((response) => response.status === 200)).toBe(true);
+  });
+
+  test('slow vector publication leaves database connections for ordinary reads', async () => {
+    const jobs = Array.from({ length: 12 }, () => ({
+      memory_id: newId(),
+      operation_id: newId(),
+      user_id: user.id,
+      change: {
+        kind: 'create' as const,
+        source: 'manual' as const,
+        title: 'note',
+        content: 'note',
+        provider: 'openai' as const,
+        vector: vectorFor('note'),
+      },
+    }));
+    await getDb().insert(pendingMemoryChanges).values(jobs);
+    const gate = Promise.withResolvers<void>();
+    const entered = Promise.withResolvers<void>();
+    let waiting = 0;
+    let peak = 0;
+    const restore = mockFetch((url, init) => {
+      if (init?.method !== 'PUT' || !url.includes('/points?')) return undefined;
+      peak = Math.max(peak, ++waiting);
+      if (waiting === 3) entered.resolve();
+      return gate.promise.then(() => {
+        waiting--;
+        return Response.json({ status: 'ok' });
+      });
+    });
+    const writes = Promise.all(
+      jobs.map((job) => applyMemoryChange(job.memory_id, job.operation_id)),
+    );
+    const timeout = Promise.withResolvers<never>();
+    const timer = setTimeout(
+      () => timeout.reject(new Error('Index writes blocked the SQL pool')),
+      2500,
+    );
+    try {
+      await Promise.race([entered.promise, timeout.promise]);
+      const rows = await Promise.race([
+        getDb().select().from(pendingMemoryChanges),
+        timeout.promise,
+      ]);
+      expect(rows).toHaveLength(jobs.length);
+    } finally {
+      clearTimeout(timer);
+      gate.resolve();
+      try {
+        await writes;
+      } finally {
+        restore();
+      }
+    }
+    expect(peak).toBe(3);
+  });
+
+  test('replays a vector write whose response was lost before the SQL transaction committed', async () => {
+    const { memory } = await (
+      await post(BASE, { token: user.token, body: { title: 'Note', content: 'first' } })
+    ).json();
+    const forward = globalThis.fetch;
+    const restore = mockFetch((url, init, input) => {
+      if (init?.method !== 'PUT' || !url.includes('/points?')) return undefined;
+      return (async () => {
+        const written = await forward(input ?? url, init);
+        expect(written.ok).toBe(true);
+        throw new Error('Connection lost after vector write');
+      })();
+    });
+    try {
+      const failed = await patch(`${BASE}/${memory.id}`, {
+        token: user.token,
+        body: { content: 'second', title: 'queued title' },
+      });
+      expect(failed.status).toBe(503);
+      expect((await getDb().select().from(agentMemories))[0]?.content).toBe('first');
+      expect(await getDb().select().from(pendingMemoryChanges)).toHaveLength(1);
+      const conflict = await patch(`${BASE}/${memory.id}`, {
+        token: user.token,
+        body: { title: 'new title' },
+      });
+      expect(conflict.status).toBe(409);
+    } finally {
+      restore();
+    }
+    await retryIndexWork();
+    await retryIndexWork();
+    expect(await getDb().select().from(pendingMemoryChanges)).toHaveLength(0);
+    expect((await getDb().select().from(agentMemories))[0]?.title).toBe('queued title');
+    const retry = await patch(`${BASE}/${memory.id}`, {
+      token: user.token,
+      body: { title: 'new title' },
+    });
+    expect(retry.status).toBe(200);
+    expect((await retry.json()).memory.title).toBe('new title');
+    expect((await searchLiveMemories(vectorFor('second'), user.id)).map((h) => h.text)).toEqual([
+      'second',
+    ]);
+  });
+
+  test('a full page of orphan vectors cannot hide the next live duplicate', async () => {
+    const query = vectorFor('match');
+    for (let i = 0; i < 9; i++) {
+      await upsertMemory({
+        memoryId: newId(),
+        userId: user.id,
+        text: 'orphan',
+        vector: query,
+        provider: 'openai',
+        source: 'auto',
+      });
+    }
+    const id = newId();
+    const vector = [...query];
+    vector[(query.indexOf(1) + 1) % VECTOR_SIZE] = 0.1;
+    await getDb()
+      .insert(agentMemories)
+      .values({ id, user_id: user.id, title: 'live', content: 'live' });
+    await upsertMemory({
+      memoryId: id,
+      userId: user.id,
+      text: 'live',
+      vector,
+      provider: 'openai',
+      source: 'manual',
+    });
+    expect((await searchLiveMemories(query, user.id, 1, 0.85)).map((h) => h.memoryId)).toEqual([
+      id,
+    ]);
+    await settleDetached();
+    expect((await searchMemories(query, user.id, 12)).map((h) => h.memoryId)).toEqual([id]);
   });
 
   test('an edit that touches no text leaves the index alone', async () => {

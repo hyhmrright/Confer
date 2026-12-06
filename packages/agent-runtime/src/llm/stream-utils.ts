@@ -25,21 +25,33 @@ export async function* readSSEData(body: ReadableStream<Uint8Array>): AsyncItera
   const decoder = new TextDecoder();
   let buffer = '';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  let ended = false;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        ended = true;
+        return;
+      }
 
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() ?? '';
-    if (buffer.length > MAX_LINE_CHARS) {
-      await reader.cancel();
-      throw new Error('Stream sent a line longer than any event');
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      if (buffer.length > MAX_LINE_CHARS)
+        throw new Error('Stream sent a line longer than any event');
+      for (const line of lines) {
+        if (line.length > MAX_LINE_CHARS)
+          throw new Error('Stream sent a line longer than any event');
+        if (!line.startsWith('data:')) continue;
+        const start = line[5] === ' ' ? 6 : 5;
+        yield line.slice(start).replace(/\r$/, '');
+      }
     }
-
-    for (const line of lines) {
-      if (!line.startsWith('data: ')) continue;
-      yield line.slice(6);
+  } finally {
+    try {
+      if (!ended) await reader.cancel();
+    } finally {
+      reader.releaseLock();
     }
   }
 }

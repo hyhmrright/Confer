@@ -121,10 +121,15 @@ function pinnedRequest(
     // node:http names the address it could not reach (`connect ECONNREFUSED
     // 172.17.0.1:11434`) where fetch said only that it could not connect, and
     // the message travels on into tool results a peer's turn can repeat. The
-    // name survives, because the retry classifier reads AbortError from it.
+    // timeout reason must survive node:http wrapping it in an AbortError.
     request.on('error', (e) => {
       console.error('Local runtime request failed:', e.message);
-      reject(Object.assign(new Error('Could not reach the local runtime'), { name: e.name }));
+      const timedOut = e.name === 'AbortError' && init.signal?.reason?.name === 'TimeoutError';
+      reject(
+        Object.assign(new Error('Could not reach the local runtime'), {
+          name: timedOut ? 'TimeoutError' : e.name,
+        }),
+      );
     });
     request.end(init.body);
   });

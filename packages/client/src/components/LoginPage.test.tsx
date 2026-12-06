@@ -1,27 +1,20 @@
 import { afterAll, afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { stubApiMethods } from '../test/api-methods.js';
 
 const post = mock(async (_path: string, _body?: unknown): Promise<unknown> => ({}));
 
 // The login screen is the only one a first-time visitor sees, so it is also the
 // only place the language can still be wrong for them. Both other switchers sit
 // inside the authenticated shell.
-mock.module('../lib/api.js', () => ({
-  api: {
-    get: mock(async () => ({})),
-    post,
-    patch: mock(async () => ({})),
-    put: mock(async () => ({})),
-    del: mock(async () => ({})),
-  },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({
+  get: mock(async () => ({})),
+  post,
+  patch: mock(async () => ({})),
+  put: mock(async () => ({})),
+  delete: mock(async () => ({})),
+});
 
 const { changeLanguage, SUPPORTED_LANGUAGES } = await import('../i18n/index.js');
 const { gatewayOrigin, setGatewayUrl } = await import('../lib/gateway.js');

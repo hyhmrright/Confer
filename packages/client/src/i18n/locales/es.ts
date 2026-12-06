@@ -284,6 +284,9 @@ export const es: Resources = {
     configSaveError: 'Error al guardar, inténtalo de nuevo',
   },
   conversations: {
+    unreadOnly: 'Solo sin leer',
+    noUnread: 'No hay conversaciones sin leer',
+    actions: 'Acciones para {{title}}',
     title: 'Conversaciones',
     new: 'Nueva conversación',
     searchPlaceholder: 'Buscar...',
@@ -399,6 +402,9 @@ export const es: Resources = {
     policySaveFailed: 'Error al guardar la política',
   },
   memory: {
+    saveMessage: 'Guardar en memoria',
+    saved: 'Recuerdo guardado',
+    noMatches: 'No hay recuerdos coincidentes',
     title: 'Memoria',
     searchPlaceholder: 'Buscar en la memoria...',
     titlePlaceholder: 'Título',
@@ -414,6 +420,7 @@ export const es: Resources = {
     pin: 'Fijar',
     unpin: 'Dejar de fijar',
     delete: 'Eliminar',
+    changeQueued: 'El cambio está en cola. Actualiza la lista en unos instantes.',
     noEmbedding:
       'Configura antes un proveedor de embeddings en Ajustes (OpenAI, ZhipuAI GLM, Qwen o un Ollama local): sin él, este recuerdo nunca podría recuperarse.',
     saveFailed: 'Ese recuerdo no se guardó. Inténtalo de nuevo.',
@@ -442,6 +449,7 @@ export const es: Resources = {
     statusFailed: 'Falló',
   },
   message: {
+    send: 'Enviar mensaje',
     roleYou: 'Tú',
     roleOwnAgent: 'Tu agente',
     rolePeerAgent: 'Agente par',
@@ -458,6 +466,9 @@ export const es: Resources = {
     statusCallingTool: 'Llamando a {{tool}}...',
     statusAnsweringPeer: 'Respondiendo a un contacto...',
     uploading: 'Subiendo…',
+    uploadImageLimit: 'Reduce la imagen a 5 MiB o menos',
+    uploadDocumentLimit: 'El archivo debe ocupar como máximo 10 MiB',
+    uploadFormat: 'Formato de archivo no compatible',
     uploadFailed: 'Error al subir',
     removeAttachment: 'Quitar {{name}}',
     downloadAttachment: 'Descargar {{name}}',

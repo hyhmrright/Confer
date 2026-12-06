@@ -279,6 +279,9 @@ export const hi: Resources = {
     configSaveError: 'सहेजना विफल, कृपया फिर कोशिश करें',
   },
   conversations: {
+    unreadOnly: 'केवल अपठित',
+    noUnread: 'कोई अपठित बातचीत नहीं है',
+    actions: '{{title}} के विकल्प',
     title: 'बातचीत',
     new: 'नई बातचीत',
     searchPlaceholder: 'खोजें...',
@@ -392,6 +395,9 @@ export const hi: Resources = {
     policySaveFailed: 'नीति सहेजना विफल',
   },
   memory: {
+    saveMessage: 'स्मृति में सहेजें',
+    saved: 'स्मृति सहेजी गई',
+    noMatches: 'कोई मेल खाती स्मृति नहीं मिली',
     title: 'स्मृति',
     searchPlaceholder: 'स्मृतियों में खोजें...',
     titlePlaceholder: 'शीर्षक',
@@ -406,6 +412,7 @@ export const hi: Resources = {
     pin: 'पिन करें',
     unpin: 'पिन हटाएँ',
     delete: 'हटाएँ',
+    changeQueued: 'बदलाव कतार में है। परिणाम देखने के लिए थोड़ी देर बाद सूची रीफ़्रेश करें।',
     noEmbedding:
       'पहले सेटिंग्स में एम्बेडिंग प्रदाता सेट करें (OpenAI, ZhipuAI GLM, Qwen, या स्थानीय Ollama) — उसके बिना यह स्मृति कभी वापस नहीं मिल सकेगी।',
     saveFailed: 'वह स्मृति सहेजी नहीं गई। फिर कोशिश करें।',
@@ -432,6 +439,7 @@ export const hi: Resources = {
     statusFailed: 'विफल',
   },
   message: {
+    send: 'संदेश भेजें',
     roleYou: 'आप',
     roleOwnAgent: 'आपका एजेंट',
     rolePeerAgent: 'सहयोगी एजेंट',
@@ -448,6 +456,9 @@ export const hi: Resources = {
     statusCallingTool: '{{tool}} को बुलाया जा रहा है...',
     statusAnsweringPeer: 'संपर्क को उत्तर दे रहा है...',
     uploading: 'अपलोड हो रहा है…',
+    uploadImageLimit: 'चित्र का आकार घटाकर 5 MiB या कम करें',
+    uploadDocumentLimit: 'फ़ाइल अधिकतम 10 MiB की हो सकती है',
+    uploadFormat: 'यह फ़ाइल प्रारूप समर्थित नहीं है',
     uploadFailed: 'अपलोड विफल',
     removeAttachment: '{{name}} हटाएँ',
     downloadAttachment: '{{name}} डाउनलोड करें',

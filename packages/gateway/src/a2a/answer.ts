@@ -28,6 +28,7 @@ export interface ProcessA2AMessageParams {
   conversationId: string;
   /** The thread id the peer sent, which the reply must be addressed with. */
   peerThreadId?: string;
+  questionId?: string;
   inboundMessageId: string;
   /** The language the asker said they read, when the wire carried one. */
   language?: string;
@@ -101,7 +102,9 @@ async function sendToPeer(
       // Every consult therefore sat at `pending` forever while a perfectly good
       // answer existed on both machines.
       thread_id: peerThreadId ?? conversationId,
-      message,
+      message: params.questionId
+        ? { ...message, context: { ...message.context, question_id: params.questionId } }
+        : message,
     },
     key.value,
   );
@@ -419,6 +422,7 @@ export async function resumeHeldA2AQuestion(row: typeof permissions.$inferSelect
     messageContent: inbound.content,
     conversationId: scope.conversation_id,
     peerThreadId: scope.peer_thread_id,
+    questionId: scope.question_id,
     inboundMessageId: scope.inbound_message_id,
     language: inbound.language ?? undefined,
   });

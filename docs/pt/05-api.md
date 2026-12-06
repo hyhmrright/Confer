@@ -271,7 +271,7 @@ Apagar uma base de conhecimento apaga em cascata todas as suas linhas de documen
 
 Todos os endpoints são limitados a `user.sub`: acessar a base ou o documento de outra pessoa devolve `404` (e não `403`, para não revelar que existe).
 
-> O proxy reverso precisa deixar passar corpos de 10 MB. `infra/nginx.conf` define `client_max_body_size 10m` em `/api/`; com o padrão do nginx, 1 MB, arquivos de 1 a 10 MB nem chegam ao gateway e o navegador recebe a página 413 do próprio nginx.
+> O proxy reverso precisa deixar passar corpos de 11 MB. `infra/nginx.conf` define `client_max_body_size 11m` em `/api/`; com o padrão do nginx, 1 MB, arquivos de 1 a 10 MB nem chegam ao gateway e o navegador recebe a página 413 do próprio nginx.
 
 ### Anexos
 

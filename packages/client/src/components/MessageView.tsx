@@ -42,6 +42,7 @@ export function MessageView() {
   );
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
+  const [sendFailed, setSendFailed] = useState(false);
   const files = useAttachmentUploads();
   const bottomRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -70,19 +71,27 @@ export function MessageView() {
     const attachments = files.ready;
     if ((!text && attachments.length === 0) || sending || files.uploading) return;
 
-    setInput('');
-    files.clear();
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    setSendFailed(false);
     setSending(true);
     try {
       await sendMessage(text, attachments);
+      setInput('');
+      files.clear();
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    } catch {
+      setSendFailed(true);
     } finally {
       setSending(false);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (
+      e.key === 'Enter' &&
+      !e.shiftKey &&
+      !e.nativeEvent.isComposing &&
+      e.nativeEvent.keyCode !== 229
+    ) {
       e.preventDefault();
       handleSend();
     }
@@ -132,10 +141,7 @@ export function MessageView() {
         140-character line in front of the reader — unreadable for prose, while
         the tables that need the width still get 860px.
       */}
-      {/* `pb-28` rather than a symmetric `py-6`: the errand stack floats over the
-          bottom-right of this region at `bottom-24`, and without room past it
-          the last entry could never be scrolled out from under it. */}
-      <div className="flex-1 overflow-y-auto scrollbar-thin px-6 pt-6 pb-28">
+      <div className="flex-1 overflow-y-auto scrollbar-thin px-4 md:px-6 py-6">
         <div className="mx-auto w-full max-w-[860px] space-y-6">
           {messagesLoading && messages.length === 0 ? (
             <div className="flex items-center justify-center py-20">
@@ -173,7 +179,7 @@ export function MessageView() {
       </div>
 
       {/* Input */}
-      <div className="px-6 pb-5 pt-1 shrink-0 mx-auto w-full max-w-[908px]">
+      <div className="px-3 md:px-6 pb-4 pt-1 shrink-0 mx-auto w-full max-w-[908px]">
         {/* The composer's focus indicator lives here rather than on the textarea:
             the bordered wrapper is what reads as the control, and the textarea
             inside it keeps `outline-hidden` so the two don't both draw.
@@ -187,6 +193,11 @@ export function MessageView() {
             and 4.39:1 against the field, both well past the 3:1 WCAG 2.4.11 asks
             of a focus indicator, so the quiet version is the compliant one too. */}
         <div className="rounded-xl border border-dark-border bg-dark-input transition-colors focus-within:border-primary-500">
+          {sendFailed && (
+            <p role="alert" className="px-3 pt-3 text-sm text-red-300">
+              {t('features.failed')}
+            </p>
+          )}
           {files.uploads.length > 0 && (
             <ul className="flex flex-wrap items-center gap-2 px-3 pt-3 pb-0">
               {files.uploads.map((u) => (
@@ -204,7 +215,7 @@ export function MessageView() {
                     <span className="shrink-0">{t('message.uploading')}</span>
                   )}
                   {u.status === 'error' && (
-                    <span className="shrink-0">{t('message.uploadFailed')}</span>
+                    <span role="alert">{t(`message.${u.errorKey ?? 'uploadFailed'}`)}</span>
                   )}
                   <button
                     type="button"
@@ -241,19 +252,21 @@ export function MessageView() {
             <textarea
               ref={textareaRef}
               name="message-input"
+              aria-label={t('message.composerPlaceholder')}
               value={input}
               onChange={handleInput}
               onKeyDown={handleKeyDown}
               placeholder={t('message.composerPlaceholder')}
               rows={1}
               className="flex-1 bg-transparent text-ink-primary text-sm leading-relaxed resize-none
-                focus:outline-hidden placeholder:text-ink-muted py-1.5 px-1 max-h-40 scrollbar-thin"
+                min-w-0 focus:outline-hidden placeholder:text-ink-muted py-1.5 px-1 max-h-40 scrollbar-thin"
               disabled={sending || streaming}
             />
 
             <button
               type="button"
               onClick={handleSend}
+              aria-label={t('message.send')}
               disabled={!canSend}
               className={`p-2 rounded-lg bg-primary-600 text-white hover:bg-primary-500
                 ${DISABLED_FILLED} transition-all shrink-0`}

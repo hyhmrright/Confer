@@ -73,6 +73,16 @@ bun run test
 bun run test:stack:down   # tear the test stack down when finished
 ```
 
+Gateway tests always use the isolated PostgreSQL database. To override it, set
+`TEST_DATABASE_URL` to a disposable database whose name ends in `_test`. Both
+schema setup and per-test cleanup erase data there. An exported `DATABASE_URL`
+is ignored for these tests.
+
+Run `bun run --filter @confer/client test:keyboard` for the narrow-screen keyboard
+check (requires Google Chrome), and `cargo test --locked --manifest-path packages/client/src-tauri/Cargo.toml`
+for the native SQLite cache test.
+
+
 The harness preloads test env and truncates all tables between tests, so tests are
 independent and order-insensitive.
 

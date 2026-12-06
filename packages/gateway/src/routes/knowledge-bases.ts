@@ -3,16 +3,18 @@ import { and, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { getDb } from '../db/connection.js';
-import { knowledgeBases, knowledgeDocuments } from '../db/schema.js';
+import { documentCleanup, knowledgeBases, knowledgeDocuments } from '../db/schema.js';
 import { runDetached } from '../lib/background.js';
 import { chunkText } from '../lib/chunker.js';
 import { ingestQueue } from '../lib/concurrency.js';
 import { guessContentType, isSupportedDocumentType, parseDocument } from '../lib/doc-parser.js';
 import { embedTexts } from '../lib/embedding.js';
+import { cleanDocument } from '../lib/index-recovery.js';
+import { indexTransaction } from '../lib/index-transaction.js';
 import { requireEmbeddingConfig } from '../lib/llm-keys.js';
 import { countOf, parseLimit, parseOffset } from '../lib/pagination.js';
-import { deleteByDocId, deleteByKbId, ensureCollection, upsertChunks } from '../lib/qdrant.js';
-import { getObject, putObject, removeObject } from '../lib/storage.js';
+import { deleteByDocId, ensureCollection, upsertChunks } from '../lib/qdrant.js';
+import { getObject, putObject } from '../lib/storage.js';
 import { detectLang } from '../lib/text-lang.js';
 import { authMiddleware } from '../middleware/auth.js';
 import type { AppEnv } from '../types.js';
@@ -51,19 +53,20 @@ async function requireKb(
   return kb;
 }
 
-/** Loads a document, rejecting ids that belong to another user. */
-async function requireDocument(
-  docId: string,
-  userId: string,
-): Promise<typeof knowledgeDocuments.$inferSelect> {
-  const [doc] = await getDb()
-    .select()
-    .from(knowledgeDocuments)
-    .where(and(eq(knowledgeDocuments.id, docId), eq(knowledgeDocuments.user_id, userId)))
-    .limit(1);
+function ownedDocument(docId: string, kbId: string, userId: string) {
+  return and(
+    eq(knowledgeDocuments.id, docId),
+    eq(knowledgeDocuments.kb_id, kbId),
+    eq(knowledgeDocuments.user_id, userId),
+  );
+}
 
-  if (!doc) throw new AppError('not_found', 'Document not found', 404);
-  return doc;
+async function finishCleanup(id: string) {
+  try {
+    await cleanDocument(id);
+  } catch {
+    console.warn('Document cleanup queued for retry', id);
+  }
 }
 
 type IngestJob = {
@@ -73,8 +76,7 @@ type IngestJob = {
   userId: string;
   filename: string;
   contentType: string;
-  buffer: ArrayBuffer;
-};
+} & ({ buffer: ArrayBuffer } | { storageKey: string });
 
 /** Queues ingestion and marks the document failed if the pipeline throws. */
 function submitIngestion(job: IngestJob, failureLabel: string): void {
@@ -151,15 +153,31 @@ knowledgeBasesRoutes.patch('/:kbId', async (c) => {
 
 knowledgeBasesRoutes.delete('/:kbId', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const kbId = c.req.param('kbId');
 
-  await requireKb(kbId, user.sub);
-
-  await deleteByKbId(kbId).catch(() => {});
-  await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.kb_id, kbId));
-  await db.delete(knowledgeBases).where(eq(knowledgeBases.id, kbId));
-
+  const ids = await indexTransaction(async (tx) => {
+    const [base] = await tx
+      .select({ id: knowledgeBases.id })
+      .from(knowledgeBases)
+      .where(and(eq(knowledgeBases.id, kbId), eq(knowledgeBases.user_id, user.sub)))
+      .for('update');
+    if (!base) throw new AppError('not_found', 'Knowledge base not found', 404);
+    const docs = await tx
+      .delete(knowledgeDocuments)
+      .where(eq(knowledgeDocuments.kb_id, kbId))
+      .returning({ id: knowledgeDocuments.id, storage_key: knowledgeDocuments.storage_key });
+    for (let start = 0; start < docs.length; start += 500)
+      await tx.insert(documentCleanup).values(docs.slice(start, start + 500));
+    await tx.insert(documentCleanup).values({ id: kbId, whole_base: true });
+    await tx.delete(knowledgeBases).where(eq(knowledgeBases.id, kbId));
+    return [...docs.map((doc) => doc.id), kbId];
+  });
+  runDetached(
+    (async () => {
+      for (const id of ids) await finishCleanup(id);
+    })(),
+    () => console.warn('Remaining knowledge base cleanup will retry', kbId),
+  );
   return c.json({ ok: true });
 });
 
@@ -191,7 +209,6 @@ knowledgeBasesRoutes.get('/:kbId/documents', async (c) => {
 
 knowledgeBasesRoutes.post('/:kbId/documents', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const kbId = c.req.param('kbId');
 
   const kb = await requireKb(kbId, user.sub);
@@ -217,21 +234,25 @@ knowledgeBasesRoutes.post('/:kbId/documents', async (c) => {
   const docId = newId();
   const storageKey = `${user.sub}/${kbId}/${docId}`;
 
-  await putObject(storageKey, Buffer.from(buffer), contentType);
+  const docRow = await indexTransaction(async (tx) => {
+    const [row] = await tx
+      .insert(knowledgeDocuments)
+      .values({
+        id: docId,
+        kb_id: kbId,
+        user_id: user.sub,
+        filename: file.name,
+        content_type: contentType,
+        size_bytes: file.size,
+        status: 'processing',
+        storage_key: storageKey,
+      })
+      .returning();
 
-  const [docRow] = await db
-    .insert(knowledgeDocuments)
-    .values({
-      id: docId,
-      kb_id: kbId,
-      user_id: user.sub,
-      filename: file.name,
-      content_type: contentType,
-      size_bytes: file.size,
-      status: 'processing',
-      storage_key: storageKey,
-    })
-    .returning();
+    // The foreign key holds the parent until both the object and its cleanup key exist.
+    await putObject(storageKey, Buffer.from(buffer), contentType);
+    return row;
+  });
 
   // Run ingestion pipeline (async, respond first). The queue bounds how many
   // documents ingest at once so concurrent uploads apply backpressure.
@@ -253,35 +274,29 @@ knowledgeBasesRoutes.post('/:kbId/documents', async (c) => {
 
 knowledgeBasesRoutes.delete('/:kbId/documents/:docId', async (c) => {
   const user = c.get('user');
-  const db = getDb();
-  const { docId } = c.req.param();
-
-  const doc = await requireDocument(docId, user.sub);
-
-  await deleteByDocId(docId).catch(() => {});
-  await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, docId));
-  if (doc.storage_key) await removeObject(doc.storage_key).catch(() => {});
-
+  const { kbId, docId } = c.req.param();
+  await indexTransaction(async (tx) => {
+    const [doc] = await tx
+      .delete(knowledgeDocuments)
+      .where(ownedDocument(docId, kbId, user.sub))
+      .returning({ id: knowledgeDocuments.id, storage_key: knowledgeDocuments.storage_key });
+    if (!doc) throw new AppError('not_found', 'Document not found', 404);
+    await tx.insert(documentCleanup).values(doc);
+  });
+  await finishCleanup(docId);
   return c.json({ ok: true });
 });
 
 knowledgeBasesRoutes.post('/:kbId/documents/:docId/retry', async (c) => {
   const user = c.get('user');
-  const db = getDb();
   const { kbId, docId } = c.req.param();
 
   const kb = await requireKb(kbId, user.sub);
-  const { doc, updated } = await db.transaction(async (tx) => {
+  const { doc, updated } = await indexTransaction(async (tx) => {
     const [doc] = await tx
       .select()
       .from(knowledgeDocuments)
-      .where(
-        and(
-          eq(knowledgeDocuments.id, docId),
-          eq(knowledgeDocuments.user_id, user.sub),
-          eq(knowledgeDocuments.kb_id, kbId),
-        ),
-      )
+      .where(ownedDocument(docId, kbId, user.sub))
       .for('update');
     if (!doc) throw new AppError('not_found', 'Document not found', 404);
     if (!doc.storage_key)
@@ -296,20 +311,7 @@ knowledgeBasesRoutes.post('/:kbId/documents/:docId/retry', async (c) => {
     return { doc: { ...doc, storage_key: doc.storage_key }, updated };
   });
 
-  const buffer = await getObject(doc.storage_key);
   const contentType = doc.content_type ?? guessContentType(doc.filename);
-
-  // getObject returns a Buffer that may be a pooled view; slice to its exact bytes
-  const fileBuffer = buffer.buffer.slice(
-    buffer.byteOffset,
-    buffer.byteOffset + buffer.byteLength,
-  ) as ArrayBuffer;
-
-  // Log rather than swallow: a failed cleanup leaves stale chunks that the
-  // re-ingest below would duplicate, silently degrading retrieval quality.
-  await deleteByDocId(docId).catch((err) =>
-    console.error(`Retry cleanup failed for doc ${docId}:`, err),
-  );
   submitIngestion(
     {
       docId,
@@ -318,7 +320,7 @@ knowledgeBasesRoutes.post('/:kbId/documents/:docId/retry', async (c) => {
       userId: user.sub,
       filename: doc.filename,
       contentType,
-      buffer: fileBuffer,
+      storageKey: doc.storage_key,
     },
     'Retry ingestion failed',
   );
@@ -327,56 +329,54 @@ knowledgeBasesRoutes.post('/:kbId/documents/:docId/retry', async (c) => {
 });
 
 async function ingestDocument(job: IngestJob): Promise<void> {
-  const { docId, kbId, kbName, userId, filename, contentType, buffer } = job;
-  const db = getDb();
+  const { docId, kbId, kbName, userId, filename, contentType } = job;
   const { apiKey, provider } = await requireEmbeddingConfig(userId);
 
+  const buffer =
+    'buffer' in job ? job.buffer : Uint8Array.from(await getObject(job.storageKey)).buffer;
   const text = await parseDocument(buffer, contentType);
   const chunks = chunkText(text, docId, filename, kbId, userId).map((c) => ({
     ...c,
     kb_name: kbName,
   }));
 
-  if (chunks.length === 0) {
-    await db
-      .update(knowledgeDocuments)
-      .set({ status: 'ready', chunk_count: 0 })
-      .where(eq(knowledgeDocuments.id, docId));
-    return;
-  }
-
   await ensureCollection();
-  const vectors = await embedTexts(
-    chunks.map((c) => c.text),
-    apiKey,
-    provider,
-  );
+  const vectors = chunks.length
+    ? await embedTexts(
+        chunks.map((c) => c.text),
+        apiKey,
+        provider,
+      )
+    : [];
   // Detected once over the whole document rather than per chunk: a single
   // chunk can be all code or all identifiers and read as English inside a
   // Chinese document.
   const lang = detectLang(text);
   const points = chunks.map((c, i) => ({ ...c, vector: vectors[i] as number[], provider, lang }));
-  await upsertChunks(points);
-
-  await db
-    .update(knowledgeDocuments)
-    .set({ status: 'ready', chunk_count: chunks.length })
-    .where(eq(knowledgeDocuments.id, docId));
+  await indexTransaction(async (tx) => {
+    const [current] = await tx
+      .select({ status: knowledgeDocuments.status })
+      .from(knowledgeDocuments)
+      .where(ownedDocument(docId, kbId, userId))
+      .for('update');
+    if (current?.status !== 'processing') return;
+    // Serialize index publication with delete/outdate. A retry replaces all old chunks.
+    if ('storageKey' in job) await deleteByDocId(docId);
+    await upsertChunks(points);
+    await tx
+      .update(knowledgeDocuments)
+      .set({ status: 'ready', chunk_count: points.length })
+      .where(eq(knowledgeDocuments.id, docId));
+  });
 }
 
 // Preserve the original for review, but remove it from retrieval immediately.
 knowledgeBasesRoutes.post('/:kbId/documents/:docId/outdated', async (c) => {
-  await getDb().transaction(async (tx) => {
+  await indexTransaction(async (tx) => {
     const [doc] = await tx
       .select()
       .from(knowledgeDocuments)
-      .where(
-        and(
-          eq(knowledgeDocuments.id, c.req.param('docId')),
-          eq(knowledgeDocuments.user_id, c.get('user').sub),
-          eq(knowledgeDocuments.kb_id, c.req.param('kbId')),
-        ),
-      )
+      .where(ownedDocument(c.req.param('docId'), c.req.param('kbId'), c.get('user').sub))
       .for('update');
     if (!doc) throw new AppError('not_found', 'Document not found', 404);
     if (doc.status === 'processing')

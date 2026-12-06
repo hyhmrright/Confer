@@ -1,6 +1,6 @@
 // Shared exponential-backoff retry for network calls (embedding API, Qdrant).
 // Only transient failures are retried — HTTP 429 / 5xx and request timeouts
-// (AbortError from AbortSignal.timeout). 4xx client errors fail immediately, as
+// (TimeoutError from AbortSignal.timeout). 4xx client errors fail immediately, as
 // retrying a bad request just burns time and rate-limit budget.
 
 /** Error carrying an HTTP status so `isRetryableError` can classify it. */
@@ -25,8 +25,7 @@ export interface RetryOptions {
 
 /** True for HTTP 429/5xx and request timeouts; false for 4xx and everything else. */
 export function isRetryableError(err: unknown): boolean {
-  // AbortSignal.timeout() rejects with a DOMException/Error named 'AbortError'.
-  if (err instanceof Error && err.name === 'AbortError') return true;
+  if (err instanceof Error && err.name === 'TimeoutError') return true;
   if (err instanceof HttpError) return err.status === 429 || err.status >= 500;
   return false;
 }

@@ -213,6 +213,7 @@ test('X100 demo: signed consult, scoped sources, human consent and stale-source 
     (row) => Array.isArray(row.citations_json) && row.citations_json.length > 0,
   );
   expect(received).toBeDefined();
+  expect(withSources?.in_reply_to).toBe((await consult.json()).message_id);
   expect(withSources?.citations_json).toEqual([
     expect.objectContaining({ doc_name: 'X100-demo.txt', trust_level: 'unverified' }),
   ]);

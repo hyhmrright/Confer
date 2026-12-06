@@ -43,8 +43,9 @@ export async function databaseProofs(): Promise<TableProof[]> {
   const results: TableProof[] = [];
   for (const table of Object.values(schema)) {
     const columns = getTableColumns(table);
-    const primary = 'id' in columns ? columns.id : 'key' in columns ? columns.key : undefined;
-    if (!primary) throw new Error('unsupported_backup_table');
+    const primaryColumns = Object.values(columns).filter((column) => column.primary);
+    const [primary] = primaryColumns;
+    if (!primary || primaryColumns.length !== 1) throw new Error('unsupported_backup_table');
     results.push(
       await hashTable({ schema: 'public', name: getTableName(table), primary: primary.name }),
     );

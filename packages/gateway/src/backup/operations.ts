@@ -1,5 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { lstat, mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { createGunzip, createGzip } from 'node:zlib';
@@ -596,6 +598,43 @@ export async function withBackupLock<T>(
   operation: () => Promise<T>,
 ): Promise<T | undefined> {
   await mkdir(options.directory, { recursive: true, mode: 0o700 });
+  // Keep this inode stable. The kernel releases its lock even on SIGKILL.
+  // Darwin's O_EXLOCK acquires flock during open (node:fs omits this flag).
+  const darwinExclusive = 0x20;
+  const openFlags = constants.O_CREAT | constants.O_RDWR | constants.O_NOFOLLOW;
+  const file = await open(
+    join(options.directory, '.backup-lock'),
+    process.platform === 'darwin' ? openFlags | darwinExclusive | constants.O_NONBLOCK : openFlags,
+    0o600,
+  ).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'EAGAIN' || error.code === 'EWOULDBLOCK') return undefined;
+    throw error;
+  });
+  if (!file) return undefined;
+  try {
+    if (process.platform !== 'darwin') {
+      // flock(1) locks its inherited stdin. The parent retains the same open
+      // file description after the child exits, until file.close() below.
+      const lock = spawnSync('flock', ['-n', '0'], {
+        stdio: [file.fd, 'ignore', 'pipe'],
+        encoding: 'utf8',
+      });
+      if (lock.error) throw lock.error;
+      if (lock.status === 1 && !lock.stderr) return undefined;
+      if (lock.status !== 0) throw new Error('backup_file_lock_failed');
+    }
+    return await withLegacyLock(options, operation);
+  } finally {
+    await file.close();
+  }
+}
+
+// Coordinate with an older scheduler still using the directory lock during an upgrade.
+// Kernel exclusion above serializes inspection, reclamation and release by current processes.
+async function withLegacyLock<T>(
+  options: BackupOptions,
+  operation: () => Promise<T>,
+): Promise<T | undefined> {
   const path = join(options.directory, '.lock');
   try {
     await mkdir(path, { mode: 0o700 });
@@ -619,7 +658,7 @@ export async function withBackupLock<T>(
     }
     if (!stale) return undefined;
     await rm(path, { recursive: true });
-    return withBackupLock(options, operation);
+    return withLegacyLock(options, operation);
   }
   try {
     await atomicJson(join(path, 'owner.json'), { pid: process.pid });

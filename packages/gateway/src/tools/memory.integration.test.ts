@@ -259,6 +259,7 @@ describe('where recalled memories land in a turn', () => {
           async *stream(messages: LLMMessage[]) {
             sent = messages;
             yield { type: 'token' as const, text: 'ok' };
+            yield { type: 'done' as const };
           },
         },
         audience: 'owner',

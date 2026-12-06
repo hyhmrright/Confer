@@ -290,6 +290,9 @@ export const fr: Resources = {
     configSaveError: "Échec de l'enregistrement, veuillez réessayer",
   },
   conversations: {
+    unreadOnly: 'Non lues uniquement',
+    noUnread: 'Aucune conversation non lue',
+    actions: 'Actions pour {{title}}',
     title: 'Conversations',
     new: 'Nouvelle conversation',
     searchPlaceholder: 'Rechercher...',
@@ -407,6 +410,9 @@ export const fr: Resources = {
     policySaveFailed: "Échec de l'enregistrement de la politique",
   },
   memory: {
+    saveMessage: 'Enregistrer en mémoire',
+    saved: 'Souvenir enregistré',
+    noMatches: 'Aucun souvenir correspondant',
     title: 'Mémoire',
     searchPlaceholder: 'Rechercher dans la mémoire...',
     titlePlaceholder: 'Titre',
@@ -422,6 +428,7 @@ export const fr: Resources = {
     pin: 'Épingler',
     unpin: 'Désépingler',
     delete: 'Supprimer',
+    changeQueued: 'La modification est en attente. Actualisez la liste dans un instant.',
     noEmbedding:
       "Configurez d'abord un fournisseur d'embeddings dans les Paramètres (OpenAI, ZhipuAI GLM, Qwen ou un Ollama local) — sans lui, ce souvenir ne pourrait jamais être retrouvé.",
     saveFailed: "Ce souvenir n'a pas été enregistré. Réessayez.",
@@ -451,6 +458,7 @@ export const fr: Resources = {
     statusFailed: 'Échec',
   },
   message: {
+    send: 'Envoyer le message',
     roleYou: 'Vous',
     roleOwnAgent: 'Votre agent',
     rolePeerAgent: 'Agent pair',
@@ -467,6 +475,9 @@ export const fr: Resources = {
     statusCallingTool: 'Appel de {{tool}}...',
     statusAnsweringPeer: 'Réponse à un contact...',
     uploading: 'Envoi…',
+    uploadImageLimit: 'Réduisez l’image à 5 Mio maximum',
+    uploadDocumentLimit: 'La taille maximale est de 10 Mio',
+    uploadFormat: 'Format de fichier non pris en charge',
     uploadFailed: "Échec de l'envoi",
     removeAttachment: 'Retirer {{name}}',
     downloadAttachment: 'Télécharger {{name}}',

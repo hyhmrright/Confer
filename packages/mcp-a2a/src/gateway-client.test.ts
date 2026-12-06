@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { GatewayClient } from './gateway-client.js';
 
+import { askMultiple } from './tools/advanced.js';
+import { askAgent } from './tools/consult.js';
+
 const cfg = {
   gatewayUrl: 'http://gw',
   username: 'u',
@@ -15,6 +18,34 @@ function fakeFetch(handler: (url: string, init?: RequestInit) => Response) {
 }
 
 describe('GatewayClient', () => {
+  test('both consult tools preserve the ticket from a delivery failure', async () => {
+    const client = new GatewayClient(
+      { ...cfg, apiToken: 'token' },
+      fakeFetch(() =>
+        Response.json(
+          {
+            conversation_id: 'c1',
+            message_id: 'm1',
+            error: 'peer_no_endpoint',
+            status: 'failed',
+          },
+          { status: 502 },
+        ),
+      ),
+    );
+    const input = { question: 'q', waitSeconds: 0 };
+    const failure = {
+      status: 'failed' as const,
+      conversationId: 'c1',
+      messageId: 'm1',
+      error: 'peer_no_endpoint',
+    };
+    expect(await askAgent(client, { ...input, peerId: 'p' })).toEqual(failure);
+    expect(await askMultiple(client, { ...input, peerIds: ['p'] })).toEqual([
+      { ...failure, peerId: 'p' },
+    ]);
+  });
+
   test('logs in lazily and attaches the bearer token', async () => {
     const calls: string[] = [];
     const client = new GatewayClient(

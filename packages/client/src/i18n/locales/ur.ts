@@ -293,6 +293,9 @@ export const ur: Resources = {
     configSaveError: 'محفوظ کرنا ناکام، براہِ کرم دوبارہ کوشش کریں',
   },
   conversations: {
+    unreadOnly: 'صرف غیر پڑھی ہوئی',
+    noUnread: 'کوئی غیر پڑھی ہوئی گفتگو نہیں',
+    actions: '{{title}} کے اختیارات',
     title: 'گفتگو',
     new: 'نئی گفتگو',
     searchPlaceholder: 'تلاش کریں...',
@@ -408,6 +411,9 @@ export const ur: Resources = {
     policySaveFailed: 'پالیسی محفوظ کرنا ناکام',
   },
   memory: {
+    saveMessage: 'یادداشت میں محفوظ کریں',
+    saved: 'یادداشت محفوظ ہو گئی',
+    noMatches: 'کوئی مماثل یادداشت نہیں',
     title: 'یادداشت',
     searchPlaceholder: 'یادداشتوں میں تلاش کریں...',
     titlePlaceholder: 'عنوان',
@@ -422,6 +428,7 @@ export const ur: Resources = {
     pin: 'پن کریں',
     unpin: 'پن ہٹائیں',
     delete: 'حذف کریں',
+    changeQueued: 'تبدیلی قطار میں ہے۔ نتیجہ دیکھنے کے لیے کچھ دیر بعد فہرست ریفریش کریں۔',
     noEmbedding:
       'پہلے ترتیبات میں ایمبیڈنگ فراہم کنندہ مقرر کریں (OpenAI، ZhipuAI GLM، Qwen، یا مقامی Ollama) — اس کے بغیر یہ یادداشت کبھی واپس نہیں مل سکے گی۔',
     saveFailed: 'وہ یادداشت محفوظ نہیں ہوئی۔ دوبارہ کوشش کریں۔',
@@ -450,6 +457,7 @@ export const ur: Resources = {
     statusFailed: 'ناکام',
   },
   message: {
+    send: 'پیغام بھیجیں',
     roleYou: 'آپ',
     roleOwnAgent: 'آپ کا ایجنٹ',
     rolePeerAgent: 'ہم منصب ایجنٹ',
@@ -466,6 +474,9 @@ export const ur: Resources = {
     statusCallingTool: '{{tool}} کو بلایا جا رہا ہے...',
     statusAnsweringPeer: 'رابطے کو جواب دے رہا ہے...',
     uploading: 'اپ لوڈ ہو رہا ہے…',
+    uploadImageLimit: 'تصویر کا حجم 5 MiB یا اس سے کم کریں',
+    uploadDocumentLimit: 'فائل کا حجم زیادہ سے زیادہ 10 MiB ہو سکتا ہے',
+    uploadFormat: 'فائل کا یہ فارمیٹ معاونت یافتہ نہیں ہے',
     uploadFailed: 'اپ لوڈ ناکام',
     removeAttachment: '{{name}} ہٹائیں',
     downloadAttachment: '{{name}} ڈاؤن لوڈ کریں',

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../db/connection.js';
 import { knowledgeBases, peerAgents, peerContacts } from '../db/schema.js';
 import { type EmbeddingProvider, embedTexts } from '../lib/embedding.js';
-import { searchMemories } from '../lib/memory-store.js';
+import { searchLiveMemories } from '../lib/memory-store.js';
 import { formatMemoryLine } from './memory.js';
 
 // Tools that let the agent see what the owner actually has, rather than guess.
@@ -104,7 +104,7 @@ export async function searchMemory(
   const [vector] = await embedTexts([query], embeddingKey, embeddingProvider);
   if (!vector) return '记忆检索失败。';
 
-  const hits = await searchMemories(
+  const hits = await searchLiveMemories(
     vector,
     userId,
     MEMORY_TOP_K,

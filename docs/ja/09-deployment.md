@@ -14,7 +14,7 @@ Confer のインスタンス一式を自分で動かす方法 — 試すため�
 | `gateway` | ビルド元: `infra/gateway.Dockerfile` | Hono の API、A2A エンドポイント、WebSocket — **レプリカは 1 つだけ。下記参照** |
 | `migrate` | ワンショット | Drizzle のマイグレーションを実行して終了する |
 | `postgres` | `postgres:18-alpine` | 主データストア |
-| `qdrant` | `qdrant/qdrant:v1.19.0` | RAG ナレッジベースのためのベクトル検索 |
+| `qdrant` | `qdrant/qdrant:v1.20.3` | RAG ナレッジベースのためのベクトル検索 |
 | `minio` | `pgsty/silo` | S3 互換のファイルストレージ |
 
 > **`gateway` をレプリカ 2 つ以上にスケールしてはいけない。** WebSocket の接続テーブル、A2A のリプレイ防止 nonce、レート制限のカウンタは、いずれもそのプロセスのメモリ上にある。2 つ目のレプリカはリプレイされた A2A リクエストを受け入れてしまい（そちらの nonce テーブルは空だから）、もう一方のレプリカにつながっているユーザーへの WS 配信を取りこぼし、レート制限のしきい値をレプリカ数だけ倍増させる。何から先に移すべきかは `docs/02-architecture.md` にある。

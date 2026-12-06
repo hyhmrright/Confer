@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { lastBody, mockFetch, resetFetchCalls, restoreFetch } from '../test/fetch-mock.js';
 import { createOpenAICompatibleProvider, OpenAICompatibleProvider } from './openai-compatible.js';
 import type { LLMMessage, LLMStreamEvent } from './provider.js';
+import { readSSEData } from './stream-utils.js';
 
 function chatResponse(opts: { content?: string; finish_reason?: string }): Response {
   return new Response(
@@ -408,3 +409,45 @@ describe('stream token usage', () => {
     expect(events.at(-1)).toEqual({ type: 'done' });
   });
 });
+
+test('rejects EOF before the protocol completion event', async () => {
+  mockFetch(() => new Response('data: {}\n\n'));
+  const provider = new OpenAICompatibleProvider('test', 'key', 'https://api.test', 'model');
+  await expect(Array.fromAsync(provider.stream([], { model: 'fixture' }))).rejects.toThrow(
+    'completion event',
+  );
+});
+
+test('SSE accepts unspaced fields and cancels an open body after the terminal frame', async () => {
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data:[DONE]\r\n\r\n'));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  for await (const payload of readSSEData(body)) {
+    expect(payload).toBe('[DONE]');
+    break;
+  }
+  expect(cancelled).toBe(true);
+  expect(body.locked).toBe(false);
+});
+
+test.each([false, true])(
+  'SSE rejects complete oversized lines with split newline=%s',
+  async (split) => {
+    const line = `data: ${'x'.repeat(1024 * 1024)}`;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const part of split ? [line.slice(0, 100), `${line.slice(100)}\n`] : [`${line}\n`])
+          controller.enqueue(new TextEncoder().encode(part));
+        controller.close();
+      },
+    });
+    await expect(Array.fromAsync(readSSEData(body))).rejects.toThrow('longer than any event');
+    expect(body.locked).toBe(false);
+  },
+);

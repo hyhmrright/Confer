@@ -1,11 +1,34 @@
+import { eq } from 'drizzle-orm';
 import { app } from './app.js';
 import { bootstrap } from './bootstrap.js';
+import { getDb } from './db/connection.js';
+import { knowledgeDocuments } from './db/schema.js';
 import { getEnv } from './env.js';
 import { runDetached } from './lib/background.js';
+import { retryIndexWork } from './lib/index-recovery.js';
 import { isMaintaining, maintenanceRequest, setMaintenance } from './lib/maintenance.js';
 import { websocket } from './ws/handler.js';
 
 const env = getEnv();
+
+// The previous single-instance process no longer owns its in-memory ingest queue.
+await getDb()
+  .update(knowledgeDocuments)
+  .set({ status: 'failed' })
+  .where(eq(knowledgeDocuments.status, 'processing'));
+let recovering = false;
+function recover() {
+  if (recovering || isMaintaining()) return;
+  recovering = true;
+  runDetached(
+    retryIndexWork().finally(() => {
+      recovering = false;
+    }),
+    (err) => console.error('Index recovery failed', err),
+  );
+}
+recover();
+setInterval(recover, 60_000).unref();
 
 runDetached(bootstrap(), (err) => console.error('Bootstrap failed:', err));
 process.on('SIGUSR2', () => setMaintenance(true));

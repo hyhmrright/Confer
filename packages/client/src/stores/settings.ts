@@ -1,8 +1,8 @@
 import type { PolicyOverrides } from '@confer/shared';
-import { create, type StoreApi } from 'zustand';
 import i18n from '../i18n/index.js';
 import { api } from '../lib/api.js';
 import { captureError } from '../lib/error.js';
+import { createAccountStore } from './account-store.js';
 
 interface ModelConfig {
   provider?: string;
@@ -69,7 +69,9 @@ interface SettingsState {
   clearMessages: () => void;
 }
 
-type SetSettings = StoreApi<SettingsState>['setState'];
+type SetSettings = (
+  patch: Partial<SettingsState> | ((s: SettingsState) => Partial<SettingsState>),
+) => void;
 
 // The shape every settings write shares: clear the banners and raise `saving`,
 // run the request, then either apply its patch or report the failure.
@@ -92,7 +94,7 @@ function setConfigured(keys: LlmKeyEntry[], provider: string, configured: boolea
   return keys.map((k) => (k.provider === provider ? { ...k, configured } : k));
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const useSettingsStore = createAccountStore<SettingsState>((set) => ({
   agent: null,
   llmKeys: [],
   loading: false,

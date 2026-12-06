@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { newId } from '@confer/shared';
 import { getDb } from '../db/connection.js';
-import { knowledgeDocuments } from '../db/schema.js';
+import { documentCleanup, knowledgeDocuments } from '../db/schema.js';
+import { settleDetached } from '../lib/background.js';
 import { VECTOR_SIZE } from '../lib/embedding.js';
+import { retryIndexWork } from '../lib/index-recovery.js';
+import { searchChunks } from '../lib/qdrant.js';
+import { getObject, putObject, removeObject } from '../lib/storage.js';
 import {
   apiRequest,
   del,
@@ -14,6 +18,7 @@ import {
   type SeededUser,
   seedUser,
 } from '../test/helpers.js';
+import { searchKnowledgeBase } from '../tools/knowledge-base.js';
 
 const BASE = '/api/v1/knowledge-bases';
 let user: SeededUser;
@@ -122,6 +127,10 @@ describe('knowledge base CRUD', () => {
 
     // A different user must not be able to delete it: the handler scopes the
     // lookup to user_id, so the row is invisible and the delete reads as 404.
+    const otherKb = await createKb('Same owner, other KB');
+    const wrongParent = `${BASE}/${otherKb}/documents/${docId}`;
+    expect((await del(wrongParent, { token: user.token })).status).toBe(404);
+    expect((await post(`${wrongParent}/retry`, { token: user.token })).status).toBe(404);
     const outsider = await seedUser('outsider');
     expect(
       (await del(`${BASE}/${kbId}/documents/${docId}`, { token: outsider.token })).status,
@@ -298,6 +307,74 @@ describe('document retry (real MinIO + Qdrant, mocked embeddings)', () => {
     }
     return status;
   }
+
+  test('a late ingestion cannot recreate chunks after document deletion', async () => {
+    const kb = await createKb();
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const restore = mockFetch((url) => {
+      if (!url.includes('/embeddings')) return undefined;
+      entered.resolve();
+      return resume.promise.then(() =>
+        Response.json({ data: [{ index: 0, embedding: new Array(VECTOR_SIZE).fill(0.01) }] }),
+      );
+    });
+    try {
+      const { document } = await (await uploadText(kb, 'race.txt', 'synthetic passage')).json();
+      await entered.promise;
+      expect(
+        (await del(`${BASE}/${kb}/documents/${document.id}`, { token: user.token })).status,
+      ).toBe(200);
+    } finally {
+      resume.resolve();
+      restore();
+    }
+    await settleDetached();
+    expect(await searchChunks(new Array(VECTOR_SIZE).fill(0.01), user.id, [kb])).toEqual([]);
+  });
+
+  test('a withdrawn document is excluded while physical cleanup awaits recovery', async () => {
+    const kb = await createKb();
+    const { document } = await (await uploadText(kb, 'cleanup.txt', 'synthetic passage')).json();
+    await settleDetached();
+    await apiRequest(`${BASE}/${kb}`, {
+      method: 'PATCH',
+      headers: { authorization: `Bearer ${user.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ shared_with_peers: true }),
+    });
+    const search = () => searchKnowledgeBase('synthetic', user.id, 'test', 'peer', [kb]);
+    expect((await search()).citations).toHaveLength(1);
+    const restore = mockFetch((url) =>
+      url.includes('/points/delete') ? new Response('', { status: 400 }) : undefined,
+    );
+    try {
+      expect((await del(`${BASE}/${kb}`, { token: user.token })).status).toBe(200);
+      await settleDetached();
+      expect(await getDb().select().from(documentCleanup)).toHaveLength(2);
+      expect((await search()).citations).toEqual([]);
+    } finally {
+      restore();
+    }
+    await retryIndexWork();
+    expect(await getDb().select().from(documentCleanup)).toHaveLength(0);
+    expect(await searchChunks(new Array(VECTOR_SIZE).fill(0.01), user.id, [kb])).toEqual([]);
+    await expect(getObject(document.storage_key)).rejects.toThrow();
+  });
+
+  test('missing source bytes fail the attempt and allow a later retry', async () => {
+    const kb = await createKb();
+    const { document } = await (await uploadText(kb, 'source.txt', 'body')).json();
+    await settleDetached();
+    await removeObject(document.storage_key);
+    const retry = () => post(`${BASE}/${kb}/documents/${document.id}/retry`, { token: user.token });
+    expect((await retry()).status).toBe(200);
+    await settleDetached();
+    expect((await getDb().select().from(knowledgeDocuments))[0]?.status).toBe('failed');
+    await putObject(document.storage_key, Buffer.from('body'), 'text/plain');
+    expect((await retry()).status).toBe(200);
+    await settleDetached();
+    expect((await getDb().select().from(knowledgeDocuments))[0]?.status).toBe('ready');
+  });
 
   test('retry re-ingests the exact stored bytes (no buffer-pool corruption)', async () => {
     const kbId = await createKb();

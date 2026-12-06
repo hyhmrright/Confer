@@ -13,8 +13,9 @@ function scriptedProvider(rounds: LLMStreamEvent[][]): LLMProvider {
       throw new Error('not used');
     },
     async *stream(): AsyncGenerator<LLMStreamEvent> {
-      for (const event of rounds[round] ?? [{ type: 'token', text: '' }]) yield event;
-      round++;
+      const events = rounds[round++] ?? [];
+      yield* events;
+      if (!events.some((event) => event.type === 'done')) yield { type: 'done' };
     },
   };
 }
@@ -330,6 +331,7 @@ describe('several tool calls in one round', () => {
           secondRound = messages;
           yield token('done');
         }
+        yield { type: 'done' };
       },
     };
     const results: string[] = [];
@@ -406,6 +408,7 @@ describe('prompt cache accounting', () => {
       async *stream(messages): AsyncGenerator<LLMStreamEvent> {
         sent = messages;
         yield token('ok');
+        yield { type: 'done' };
       },
     };
     await runAgentTurn({
@@ -433,6 +436,7 @@ describe('prompt cache accounting', () => {
       async *stream(messages): AsyncGenerator<LLMStreamEvent> {
         sent = messages;
         yield token('ok');
+        yield { type: 'done' };
       },
     };
     await runAgentTurn({ ...baseOpts, provider });
@@ -486,6 +490,7 @@ describe('runAgentTurn language', () => {
         async *stream(messages: LLMMessage[]): AsyncGenerator<LLMStreamEvent> {
           sent.push(messages);
           yield token('ok');
+          yield { type: 'done' };
         },
       },
     };

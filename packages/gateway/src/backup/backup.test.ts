@@ -141,6 +141,48 @@ test('backup locks reject overlap, preserve a live owner and recover an abandone
   await atomicJson(join(lock, 'owner.json'), { pid: 2000000000 });
   expect(await withBackupLock(options, async () => 'recovered')).toBe('recovered');
 });
+test('two processes reclaiming a stale lock admit one backup, and process death releases it', async () => {
+  const root = await temp();
+  const options = backupOptions(['--directory', join(root, 'backups'), '--key', join(root, 'key')]);
+  const oldLock = join(options.directory, '.lock');
+  await mkdir(oldLock, { recursive: true });
+  await atomicJson(join(oldLock, 'owner.json'), { pid: 2000000000 });
+  const worker = `
+    import { withBackupLock } from './operations.ts';
+    const acquired = await withBackupLock({directory: process.argv[1]}, async () => {
+      console.log('acquired');
+      await Bun.stdin.text();
+      return true;
+    });
+    if (!acquired) console.log('busy');
+  `;
+  const start = () =>
+    Bun.spawn([process.execPath, '-e', worker, options.directory], {
+      cwd: import.meta.dir,
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'inherit',
+    });
+  const workers = [start(), start()];
+  try {
+    const states = await Promise.all(
+      workers.map(async (proc) => {
+        const reader = proc.stdout.getReader();
+        try {
+          return new TextDecoder().decode((await reader.read()).value).trim();
+        } finally {
+          reader.releaseLock();
+        }
+      }),
+    );
+    expect(states.sort()).toEqual(['acquired', 'busy']);
+  } finally {
+    for (const proc of workers) proc.kill('SIGKILL');
+    await Promise.all(workers.map((proc) => proc.exited));
+  }
+  expect(await withBackupLock(options, async () => 'recovered')).toBe('recovered');
+});
+
 test('failed export retention keeps two encrypted attempts without following symlinks', async () => {
   const root = await temp();
   for (let n = 1; n <= 3; n++)

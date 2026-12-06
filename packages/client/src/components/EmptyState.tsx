@@ -21,10 +21,14 @@ export function EmptyState({
   hint?: string;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-      {Icon && <Icon className="w-7 h-7 text-ink-muted opacity-40 mb-1" />}
-      <p className="text-sm font-medium text-ink-secondary">{title}</p>
-      {hint && <p className="max-w-[34ch] text-xs leading-relaxed text-ink-muted">{hint}</p>}
+    <div className="flex flex-col items-center justify-center gap-2 px-6 py-7 text-center">
+      {Icon && (
+        <span className="grid size-12 place-items-center rounded-2xl bg-dark-card border border-dark-border mb-2">
+          <Icon className="size-6 text-peer-400" />
+        </span>
+      )}
+      <p className="font-display text-xl text-ink-primary">{title}</p>
+      {hint && <p className="max-w-[34ch] text-sm leading-relaxed text-ink-muted">{hint}</p>}
     </div>
   );
 }

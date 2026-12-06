@@ -1,5 +1,5 @@
 import { AppError, consultRequestSchema, newId } from '@confer/shared';
-import { and, asc, eq, gt } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, lte, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { deliverConsult } from '../a2a/consult.js';
 import { getDb } from '../db/connection.js';
@@ -89,6 +89,7 @@ consultRoutes.post(
       userId: user.sub,
       peerId,
       conversationId: convId,
+      questionId: msgId,
       content,
     });
 
@@ -116,6 +117,63 @@ consultRoutes.post(
     return c.json({ conversation_id: convId, message_id: msgId, status: 'sent' }, 201);
   },
 );
+
+// Earlier peers only echoed the thread id. Replay the compact sequence up to an
+// untagged reply. Overlapping questions stay ambiguous until the group drains.
+async function legacyAnswer(
+  conversationId: string,
+  peerId: string,
+  questionId: string,
+  until: string,
+) {
+  const pending = new Set<string>();
+  let ambiguousAnswers = 0;
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await getDb()
+      .select({
+        id: messages.id,
+        sender: messages.sender_type,
+        delivery: messages.delivery_status,
+        replyTo: messages.in_reply_to,
+        metadata: messages.content_json,
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversation_id, conversationId),
+          or(
+            and(eq(messages.sender_type, 'user'), eq(messages.via, 'a2a')),
+            and(eq(messages.sender_type, 'peer_agent'), eq(messages.sender_id, peerId)),
+          ),
+          cursor ? gt(messages.id, cursor) : undefined,
+          lte(messages.id, until),
+        ),
+      )
+      .orderBy(asc(messages.id))
+      .limit(200);
+    for (const row of page) {
+      cursor = row.id;
+      if (row.sender === 'user') {
+        if (row.delivery !== 'failed') pending.add(row.id);
+        continue;
+      }
+      if (row.replyTo) pending.delete(row.replyTo);
+      else {
+        const metadata = row.metadata as { a2a_type?: string; has_question_id?: boolean } | null;
+        if (metadata?.a2a_type === 'question' || metadata?.has_question_id || !pending.size)
+          continue;
+        if (pending.size === 1 && pending.has(questionId) && ambiguousAnswers === 0) return row.id;
+        ambiguousAnswers++;
+      }
+      if (ambiguousAnswers >= pending.size) {
+        pending.clear();
+        ambiguousAnswers = 0;
+      }
+    }
+    if (page.length < 200) return undefined;
+  }
+}
 
 // More specific route must be registered before `/:conversationId`.
 consultRoutes.get('/:conversationId/reply', async (c) => {
@@ -158,25 +216,48 @@ consultRoutes.get('/:conversationId/reply', async (c) => {
   // No peer participant => nothing can answer this thread; don't poll.
   if (!peerId) return c.json({ status: 'pending' });
 
-  const cursor = afterCursorId ? gt(messages.id, afterCursorId) : undefined;
-
+  const fromPeer = and(
+    eq(messages.conversation_id, convId),
+    eq(messages.sender_type, 'peer_agent'),
+    eq(messages.sender_id, peerId),
+  );
+  let checkedLegacyId: string | undefined;
   const deadline = Date.now() + waitMs;
   for (;;) {
     const [reply] = await db
       .select()
       .from(messages)
-      .where(
-        and(
-          eq(messages.conversation_id, convId),
-          eq(messages.sender_type, 'peer_agent'),
-          eq(messages.sender_id, peerId),
-          cursor,
-        ),
-      )
+      .where(and(fromPeer, afterCursorId ? eq(messages.in_reply_to, afterCursorId) : undefined))
       .orderBy(asc(messages.id))
       .limit(1);
-
     if (reply) return c.json({ status: 'answered', message: reply });
+
+    if (afterCursorId) {
+      const [latest] = await db
+        .select({ id: messages.id })
+        .from(messages)
+        .where(
+          and(
+            fromPeer,
+            isNull(messages.in_reply_to),
+            gt(messages.id, checkedLegacyId ?? afterCursorId),
+          ),
+        )
+        .orderBy(desc(messages.id))
+        .limit(1);
+      if (latest) {
+        checkedLegacyId = latest.id;
+        const id = await legacyAnswer(convId, peerId, afterCursorId, latest.id);
+        if (id) {
+          const [message] = await db
+            .select()
+            .from(messages)
+            .where(and(fromPeer, eq(messages.id, id)))
+            .limit(1);
+          if (message) return c.json({ status: 'answered', message });
+        }
+      }
+    }
     if (Date.now() >= deadline) return c.json({ status: 'pending' });
     await Bun.sleep(500);
   }

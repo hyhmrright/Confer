@@ -64,14 +64,14 @@ export function ContactList({ onNavigate }: { onNavigate?: () => void }) {
             onClick={() => openDetail(contact.id)}
             aria-label={t('contacts.openDetail')}
             title={t('contacts.openDetail')}
-            className="opacity-0 group-hover:opacity-100 p-1 text-ink-muted hover:text-primary-400 transition-all"
+            className="hover:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 group-focus-within:opacity-100 p-1 text-ink-muted hover:text-primary-400 transition-all"
           >
             <Shield className="w-3.5 h-3.5" />
           </button>
           <button
             type="button"
             onClick={() => removeContact(contact.id)}
-            className="opacity-0 group-hover:opacity-100 p-1 text-ink-muted hover:text-red-400 transition-all"
+            className="hover:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 group-focus-within:opacity-100 p-1 text-ink-muted hover:text-red-400 transition-all"
           >
             <Trash className="w-3.5 h-3.5" />
           </button>

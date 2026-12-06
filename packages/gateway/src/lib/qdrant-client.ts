@@ -84,9 +84,10 @@ export async function searchQdrantCollection(
   name: string,
   vector: number[],
   limit: number,
-  opts?: { filter?: unknown; scoreThreshold?: number },
+  opts?: { filter?: unknown; scoreThreshold?: number; offset?: number },
 ): Promise<QdrantSearchHit[]> {
   const body: Record<string, unknown> = { vector, limit, with_payload: true };
+  if (opts?.offset) body.offset = opts.offset;
   if (opts?.filter !== undefined) body.filter = opts.filter;
   if (opts?.scoreThreshold !== undefined && opts.scoreThreshold > 0) {
     body.score_threshold = opts.scoreThreshold;

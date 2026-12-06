@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../lib/api.js';
 import { formatShortDateTime } from '../lib/format-date.js';
-import { INPUT_CLS } from '../lib/styles.js';
 import { useMemoriesStore } from '../stores/memories.js';
+import { CreateMemoryForm } from './CreateMemoryForm.js';
 import { EmptyState } from './EmptyState.js';
 import { Trash } from './Icons.js';
 import { LoadingDots } from './LoadingDots.js';
 import { MemoryEditor } from './MemoryEditor.js';
-import { PanelForm } from './PanelForm.js';
 import { PanelHeader } from './PanelHeader.js';
 import { SearchField } from './SearchField.js';
 
@@ -16,15 +16,12 @@ export function MemoryPage() {
   const memories = useMemoriesStore((s) => s.memories);
   const loading = useMemoriesStore((s) => s.loading);
   const loadMemories = useMemoriesStore((s) => s.loadMemories);
-  const createMemory = useMemoriesStore((s) => s.createMemory);
+  const [pinnedOnly, setPinnedOnly] = useState(false);
   const updateMemory = useMemoriesStore((s) => s.updateMemory);
   const deleteMemory = useMemoriesStore((s) => s.deleteMemory);
   const [query, setQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newContent, setNewContent] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     loadMemories();
@@ -32,36 +29,10 @@ export function MemoryPage() {
 
   const filtered = memories.filter(
     (m) =>
-      m.title.toLowerCase().includes(query.toLowerCase()) ||
-      m.content.toLowerCase().includes(query.toLowerCase()),
+      (!pinnedOnly || m.pinned) &&
+      (m.title.toLowerCase().includes(query.toLowerCase()) ||
+        m.content.toLowerCase().includes(query.toLowerCase())),
   );
-
-  const handleCreate = async () => {
-    if (!newTitle.trim() || !newContent.trim()) return;
-    setSaving(true);
-    setSaveError(null);
-    try {
-      await createMemory(newTitle.trim(), newContent.trim());
-      setNewTitle('');
-      setNewContent('');
-      setShowForm(false);
-    } catch (err) {
-      // The server refuses a memory it cannot index, because an unindexed one
-      // is invisible to recall. Say which of the two it is — an unhandled
-      // rejection here left the form open with no explanation at all.
-      //
-      // Read the code off the error rather than testing `instanceof ApiError`:
-      // no component imports that class today, and the first one to do so has
-      // to be declared by every test that mock.module's the api (the mock is
-      // process-global, so one omission breaks unrelated files).
-      const code = (err as { code?: unknown })?.code;
-      setSaveError(
-        code === 'embedding_unavailable' ? t('memory.noEmbedding') : t('memory.saveFailed'),
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
 
   return (
     <div className="flex flex-col h-full min-h-0">
@@ -77,32 +48,25 @@ export function MemoryPage() {
         placeholder={t('memory.searchPlaceholder')}
       />
 
+      <label className="flex items-center gap-2 px-4 py-2 text-xs text-ink-secondary">
+        <input
+          type="checkbox"
+          checked={pinnedOnly}
+          onChange={(e) => setPinnedOnly(e.target.checked)}
+        />
+        {t('memory.pinned')}
+      </label>
+      {notice && <p role="status">{notice}</p>}
+
       {/* New memory form */}
       {showForm && (
-        <PanelForm
-          error={saveError}
-          onCancel={() => {
+        <CreateMemoryForm
+          onCancel={() => setShowForm(false)}
+          onSaved={(queued) => {
             setShowForm(false);
-            setSaveError(null);
+            setNotice(t(queued ? 'memory.changeQueued' : 'memory.saved'));
           }}
-          onSubmit={handleCreate}
-          submitDisabled={saving || !newTitle.trim() || !newContent.trim()}
-          submitLabel={saving ? t('common.saving') : t('common.save')}
-        >
-          <input
-            value={newTitle}
-            onChange={(e) => setNewTitle(e.target.value)}
-            placeholder={t('memory.titlePlaceholder')}
-            className={INPUT_CLS}
-          />
-          <textarea
-            value={newContent}
-            onChange={(e) => setNewContent(e.target.value)}
-            placeholder={t('memory.contentPlaceholder')}
-            rows={3}
-            className={`${INPUT_CLS} resize-none`}
-          />
-        </PanelForm>
+        />
       )}
 
       {/* Memory list */}
@@ -112,7 +76,10 @@ export function MemoryPage() {
             <LoadingDots />
           </div>
         ) : filtered.length === 0 ? (
-          <EmptyState title={t('memory.empty')} hint={t('memory.emptyHint')} />
+          <EmptyState
+            title={t(query || pinnedOnly ? 'memory.noMatches' : 'memory.empty')}
+            hint={query || pinnedOnly ? undefined : t('memory.emptyHint')}
+          />
         ) : (
           filtered.map((mem) => (
             <div
@@ -152,7 +119,7 @@ export function MemoryPage() {
                     )}
                     <h3 className="text-xs font-semibold text-ink-primary truncate">{mem.title}</h3>
                   </div>
-                  <p className="text-[11px] text-ink-secondary mt-1 leading-relaxed whitespace-pre-wrap line-clamp-3">
+                  <p className="text-sm text-ink-secondary mt-1 leading-relaxed whitespace-pre-wrap line-clamp-3">
                     {mem.content}
                   </p>
                   <MemoryEditor id={mem.id} content={mem.content} />
@@ -172,7 +139,7 @@ export function MemoryPage() {
                     {formatShortDateTime(mem.updated_at)}
                   </p>
                 </div>
-                <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                <div className="flex flex-col gap-1 hover:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0">
                   <button
                     type="button"
                     onClick={() => updateMemory(mem.id, { pinned: !mem.pinned })}
@@ -197,7 +164,17 @@ export function MemoryPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => deleteMemory(mem.id)}
+                    onClick={() =>
+                      deleteMemory(mem.id).catch((err: unknown) =>
+                        setNotice(
+                          t(
+                            err instanceof ApiError && err.code === 'memory_delete_unavailable'
+                              ? 'memory.changeQueued'
+                              : 'features.failed',
+                          ),
+                        ),
+                      )
+                    }
                     className="p-1 rounded-sm text-ink-muted hover:text-red-400 hover:bg-red-900/20 transition-colors"
                     title={t('memory.delete')}
                   >

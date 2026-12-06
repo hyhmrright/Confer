@@ -14,10 +14,32 @@ describe('isRetryableError', () => {
     expect(isRetryableError(new HttpError(404, 'not found'))).toBe(false);
   });
 
-  test('retries request timeouts (AbortError)', () => {
-    const err = new Error('timed out');
-    err.name = 'AbortError';
-    expect(isRetryableError(err)).toBe(true);
+  test('does not retry an explicit cancellation', () => {
+    expect(isRetryableError(AbortSignal.abort().reason)).toBe(false);
+  });
+
+  test('retries a real fetch deadline and returns the next response', async () => {
+    const gate = Promise.withResolvers<void>();
+    let requests = 0;
+    const server = Bun.serve({
+      hostname: '127.0.0.1',
+      port: 0,
+      async fetch() {
+        if (++requests === 1) await gate.promise;
+        return new Response('ok');
+      },
+    });
+    try {
+      const result = await retryWithBackoff(
+        () => fetch(server.url, { signal: AbortSignal.timeout(150) }),
+        { baseDelayMs: 1 },
+      );
+      expect(await result.text()).toBe('ok');
+      expect(requests).toBe(2);
+    } finally {
+      gate.resolve();
+      await server.stop(true);
+    }
   });
 
   test('does not retry unknown errors', () => {

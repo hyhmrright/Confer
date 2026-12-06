@@ -209,6 +209,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
         }
       }
     }
+    throw new Error('Model stream ended before its completion event');
   }
 }
 

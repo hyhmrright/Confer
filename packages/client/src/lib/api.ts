@@ -43,14 +43,17 @@ export function getToken(): string | null {
 // open tab now refreshes at the same moment. Refreshes are therefore serialised
 // across tabs where the browser can, and a tab whose session another tab has
 // already rotated takes that pair rather than spending its own.
-function tryRefresh(generation: number): Promise<boolean> {
-  const refresh = () => generation === sessionGeneration && refreshOnce(generation);
+type RefreshResult = 'refreshed' | 'rejected' | 'unavailable';
+
+function tryRefresh(generation: number): Promise<RefreshResult> {
+  const refresh = async (): Promise<RefreshResult> =>
+    generation === sessionGeneration ? refreshOnce(generation) : 'unavailable';
   return navigator.locks
     ? navigator.locks.request('confer-token-refresh', refresh)
     : Promise.resolve(refresh());
 }
 
-async function refreshOnce(generation: number): Promise<boolean> {
+async function refreshOnce(generation: number): Promise<RefreshResult> {
   try {
     const storedAuth = localStorage.getItem('confer_auth');
     const stored = JSON.parse(storedAuth ?? 'null');
@@ -65,19 +68,19 @@ async function refreshOnce(generation: number): Promise<boolean> {
       accessToken = stored.access_token;
       refreshToken = stored.refresh_token;
       onTokenRefreshed?.();
-      return true;
+      return 'refreshed';
     }
-    if (!refreshToken) return false;
+    if (!refreshToken) return 'rejected';
 
     const res = await fetch(`${apiBase()}/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refresh_token: refreshToken }),
     });
-    if (!res.ok) return false;
+    if (!res.ok) return res.status === 401 || res.status === 403 ? 'rejected' : 'unavailable';
 
     const data = await res.json();
-    if (generation !== sessionGeneration) return false;
+    if (generation !== sessionGeneration) return 'unavailable';
     accessToken = data.access_token;
     refreshToken = data.refresh_token;
 
@@ -91,9 +94,9 @@ async function refreshOnce(generation: number): Promise<boolean> {
       localStorage.setItem('confer_auth', JSON.stringify(stored));
     }
     onTokenRefreshed?.();
-    return true;
+    return 'refreshed';
   } catch {
-    return false;
+    return 'unavailable';
   }
 }
 
@@ -110,18 +113,18 @@ function sessionOf(token: string | null): string | undefined {
   }
 }
 
-// Renew the access token once, however many callers ask at the same moment. A
-// refresh that fails means the session is gone, which every caller handles the
-// same way, so onAuthExpired fires here rather than at each of them.
+// Coalesce callers and invalidate the session only after a definitive rejection.
 export function refreshSession(): Promise<boolean> {
   if (!refreshing) {
     const generation = sessionGeneration;
-    refreshing = tryRefresh(generation).then((ok) => {
-      if (generation !== sessionGeneration) return false;
-      refreshing = null;
-      if (!ok) onAuthExpired?.();
-      return ok;
-    });
+    refreshing = tryRefresh(generation)
+      .catch(() => 'unavailable' as const)
+      .then((result) => {
+        if (generation !== sessionGeneration) return false;
+        refreshing = null;
+        if (result === 'rejected') onAuthExpired?.();
+        return result === 'refreshed';
+      });
   }
   return refreshing;
 }

@@ -1,18 +1,11 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { stubApiMethods } from '../test/api-methods.js';
 
 const get = mock(async (_path: string) => ({}) as unknown);
 const patch = mock(async (_path: string, body?: unknown) => ({ conversation: body }) as unknown);
 const post = mock(async (_path: string, _body?: unknown) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get, patch, post, put: mock(async () => ({})), delete: mock(async () => ({})) },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({ get, patch, post, put: mock(async () => ({})), delete: mock(async () => ({})) });
 
 const { changeLanguage } = await import('../i18n/index.js');
 const { useChatStore } = await import('../stores/chat.js');
@@ -66,11 +59,21 @@ describe('ConversationsPanel', () => {
     expect(screen.queryByRole('status', { name: '3 unread' })).toBeNull();
   });
 
+  test('filters out the open conversation and restores it when the filter is cleared', () => {
+    render(<ConversationsPanel />);
+    const filter = screen.getByRole('checkbox', { name: 'Unread only' });
+    fireEvent.click(filter);
+    expect(screen.queryByText('Open one')).toBeNull();
+    expect(screen.getByText('Vendor thread')).toBeDefined();
+    fireEvent.click(filter);
+    expect(screen.getByText('Open one')).toBeDefined();
+  });
+
   test('renames inline: Enter saves the trimmed name, Escape abandons it', async () => {
     render(<ConversationsPanel />);
-    const row = screen.getByText('Vendor thread').closest('div.group') as HTMLElement;
+    const actions = screen.getByRole('button', { name: 'Actions for Vendor thread' });
 
-    fireEvent.mouseEnter(row);
+    fireEvent.click(actions);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     const input = screen.getByRole('textbox', { name: 'Conversation name' });
     fireEvent.change(input, { target: { value: '  Acme pricing ' } });
@@ -80,7 +83,6 @@ describe('ConversationsPanel', () => {
     expect(patch).toHaveBeenCalledWith('/conversations/c2', { name: 'Acme pricing' });
     await waitFor(() => expect(screen.getByText('Acme pricing')).toBeDefined());
 
-    fireEvent.mouseEnter(row);
     fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Conversation name' }), {
       key: 'Escape',
@@ -90,9 +92,9 @@ describe('ConversationsPanel', () => {
 
   test('archiving takes the thread off this shelf; the toggle shows the other one', async () => {
     render(<ConversationsPanel />);
-    const row = screen.getByText('Vendor thread').closest('div.group') as HTMLElement;
+    const actions = screen.getByRole('button', { name: 'Actions for Vendor thread' });
 
-    fireEvent.mouseEnter(row);
+    fireEvent.click(actions);
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }));
     await waitFor(() => expect(screen.queryByText('Vendor thread')).toBeNull());
     expect(patch).toHaveBeenCalledWith('/conversations/c2', { archived: true });

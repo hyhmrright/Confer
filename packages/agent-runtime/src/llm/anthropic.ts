@@ -275,7 +275,9 @@ export class AnthropicProvider implements LLMProvider {
           };
         }
         yield usage ? { type: 'done', usage } : { type: 'done' };
+        return;
       }
     }
+    throw new Error('Model stream ended before its completion event');
   }
 }

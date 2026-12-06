@@ -75,7 +75,9 @@ export function parseArgs(argv: readonly string[]): Options | { error: string } 
       positional.push(arg);
       continue;
     }
-    const [name = '', inline] = arg.slice(2).split('=', 2);
+    const separator = arg.indexOf('=');
+    const name = separator < 0 ? arg.slice(2) : arg.slice(2, separator);
+    const inline = separator < 0 ? undefined : arg.slice(separator + 1);
     if (name === 'help') return { command: 'help', ...fallback };
     // Silently ignoring a misspelled flag is worse than refusing it: `--prot
     // 8080` would start on port 80 and the mistake would surface as a puzzle.
@@ -264,16 +266,19 @@ function assertPostgresDataIsCurrent(options: Options, env: NodeJS.ProcessEnv): 
   );
 }
 
-async function waitForHealth(url: string, timeoutMs: number): Promise<boolean> {
+export async function waitForHealth(url: string, timeoutMs: number): Promise<boolean> {
   const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  for (let remaining = timeoutMs; remaining > 0; remaining = deadline - Date.now()) {
     try {
-      const response = await fetch(url);
+      const response = await fetch(url, { signal: AbortSignal.timeout(remaining) });
+      await response.body?.cancel();
       if (response.ok) return true;
     } catch {
       // not listening yet, or the certificate is still being issued
     }
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.max(0, Math.min(2000, deadline - Date.now()))),
+    );
   }
   return false;
 }

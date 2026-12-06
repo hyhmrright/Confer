@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, mock, test } from 'bun:test';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { ApiError } from '../lib/api.js';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // The screens behind the login wall. They could not be smoke-tested in a browser
 // (that needs a real password), so this file is the standing proof that they
@@ -46,28 +48,16 @@ const patch = mock(async () => {
 
 const post = mock(async (): Promise<unknown> => ({}));
 
-// Shaped like the real ApiError, which carries the server's machine code on the
-// thrown error. Not that class: `mock.module` is process-global, so importing it
-// into a component would oblige every other api mock in the suite to export it.
-function apiError(code: string): Error {
-  return Object.assign(new Error(code), { status: 400, code });
-}
-
-mock.module('../lib/api.js', () => ({
-  api: {
+stubApiMethods(
+  {
     get,
     patch,
     post,
     put: mock(async () => ({})),
-    del: mock(async () => ({})),
+    delete: mock(async () => ({})),
   },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => 'test-token'),
-}));
+  'test-token',
+);
 
 // ChatLayout opens a live socket on mount; stub the module so nothing dials out.
 mock.module('../lib/ws.js', () => ({
@@ -135,13 +125,42 @@ describe('authenticated screens mount', () => {
     await waitFor(() => expect(document.body.textContent?.length ?? 0).toBeGreaterThan(0));
   });
 
+  test('combines the pinned memory filter with text search', async () => {
+    const { useMemoriesStore } = await import('../stores/memories.js');
+    wrap(<MemoryPage />);
+    await screen.findByText(i18n.t('memory.empty'));
+    const memory = {
+      id: 'm1',
+      user_id: 'u1',
+      title: 'Release',
+      content: 'Build checklist',
+      pinned: true,
+      tags: [],
+      source: 'manual' as const,
+      created_at: '',
+      updated_at: '',
+    };
+    act(() =>
+      useMemoriesStore.setState({
+        memories: [memory, { ...memory, id: 'm2', title: 'Backlog', pinned: false }],
+      }),
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: i18n.t('memory.pinned') }));
+    expect(screen.queryByText('Backlog')).toBeNull();
+    expect(screen.getByText('Release')).toBeDefined();
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('memory.searchPlaceholder')), {
+      target: { value: 'other' },
+    });
+    expect(screen.getByText(i18n.t('memory.noMatches'))).toBeDefined();
+  });
+
   // The server refuses a memory it cannot embed, because an unindexed one is
   // invisible to recall. The form had no catch at all, so the refusal arrived
   // as an unhandled rejection: the entry silently vanished and the owner was
   // told nothing — the worst of both behaviours.
   test('a memory the server cannot index says why instead of failing silently', async () => {
     post.mockImplementationOnce(async () => {
-      throw apiError('embedding_unavailable');
+      throw new ApiError(400, 'Embedding unavailable', 'embedding_unavailable');
     });
     wrap(<MemoryPage />);
 
@@ -161,6 +180,27 @@ describe('authenticated screens mount', () => {
     expect(
       (screen.getByPlaceholderText(i18n.t('memory.titlePlaceholder')) as HTMLInputElement).value,
     ).toBe('Supplier');
+  });
+
+  test('a queued memory creation closes the form and explains it will complete', async () => {
+    const before = post.mock.calls.length;
+    post.mockImplementationOnce(async () => {
+      throw new ApiError(503, 'Index unavailable', 'memory_index_unavailable');
+    });
+    wrap(<MemoryPage />);
+    fireEvent.click(screen.getByText(i18n.t('common.new')));
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('memory.titlePlaceholder')), {
+      target: { value: 'Supplier' },
+    });
+    fireEvent.change(screen.getByPlaceholderText(i18n.t('memory.contentPlaceholder')), {
+      target: { value: 'Ships in three days' },
+    });
+    fireEvent.click(screen.getByText(i18n.t('common.save')));
+    await waitFor(() =>
+      expect(screen.getByRole('status').textContent).toBe(i18n.t('memory.changeQueued')),
+    );
+    expect(screen.queryByPlaceholderText(i18n.t('memory.titlePlaceholder'))).toBeNull();
+    expect(post.mock.calls.length - before).toBe(1);
   });
 
   test('PermissionInbox renders nothing when there is nothing pending', () => {

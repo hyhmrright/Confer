@@ -19,7 +19,7 @@ services:
       retries: 15
 
   qdrant:
-    image: qdrant/qdrant:v1.20.2
+    image: qdrant/qdrant:v1.20.3
     ports:
       - "127.0.0.1:6335:6333"
 
@@ -27,7 +27,7 @@ services:
     # SILO, PGSTY's maintained fork of MinIO: upstream is archived and its
     # images are gone from Docker Hub and Quay. Same on-disk format and env;
     # digest-pinned because it is a third-party publisher.
-    image: pgsty/silo:RELEASE.2026-09-16T00-00-00Z@sha256:635197cb9f36d01bee221d34d1c7d7960f6a95c48b0b6c01d99cd13bdae51a46
+    image: pgsty/silo:RELEASE.2026-11-12T00-00-00Z@sha256:c20d112390b9a9ce8c11b8af95ad35bcaa62f4759663c09c936cd8d2b511f329
     ports:
       - "127.0.0.1:9002:9000"
       - "127.0.0.1:9003:9001"

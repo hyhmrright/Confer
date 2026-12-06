@@ -1,18 +1,11 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Mock the HTTP layer so store logic is tested without a real backend.
 const get = mock(async (_path: string) => ({}) as unknown);
 const post = mock(async (_path: string, _body: unknown) => ({}) as unknown);
 const del = mock(async (_path: string) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get, post, delete: del },
-  getToken: mock(() => null),
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-}));
+stubApiMethods({ get, post, delete: del });
 
 const { useChatStore } = await import('./chat.js');
 const { setGatewayUrl } = await import('../lib/gateway.js');
@@ -77,6 +70,45 @@ describe('chat store', () => {
     expect(get).toHaveBeenCalledWith('/conversations');
     expect(useChatStore.getState().conversations).toEqual(conversations as never);
   });
+
+  test('an old account list cannot replace the new account list', async () => {
+    const pending = Promise.withResolvers<unknown>();
+    get.mockReturnValueOnce(pending.promise);
+    const first = useChatStore.getState().loadConversations();
+    useAuthStore.setState({ user: { id: 'b', username: 'b', did: 'did:web:b' } });
+    get.mockResolvedValueOnce({ conversations: [{ id: 'new' }] });
+    await useChatStore.getState().loadConversations();
+    pending.resolve({ conversations: [{ id: 'old' }] });
+    await first;
+    expect(useChatStore.getState().conversations.map((c) => c.id)).toEqual(['new']);
+  });
+
+  test.each([true, false])(
+    'EOF reconciles only a persisted reply (persisted=%s)',
+    async (persisted) => {
+      const original = globalThis.fetch;
+      globalThis.fetch = mock(
+        async () => new Response('data: {"text":"partial"}\n\n'),
+      ) as unknown as typeof fetch;
+      try {
+        useChatStore.setState({ activeConversationId: 'c1' });
+        post.mockResolvedValueOnce({ id: 'u1', stream_url: '/stream' });
+        get.mockResolvedValueOnce({
+          messages: persisted
+            ? [makeMessage({ id: 'confirmed', in_reply_to: 'u1', content: 'complete' })]
+            : [],
+        });
+        await useChatStore.getState().sendMessage('question');
+        const state = useChatStore.getState();
+        expect(state.streaming).toBe(false);
+        expect(state.messages.map((msg) => msg.content)).toEqual(
+          persisted ? ['question', 'complete'] : ['question'],
+        );
+      } finally {
+        globalThis.fetch = original;
+      }
+    },
+  );
 
   test('selectConversation loads messages and resets stream state', async () => {
     const messages = [makeMessage()];
@@ -395,7 +427,8 @@ describe('chat store', () => {
   // it is normally already in `messages`. finalizeAgent appended regardless,
   // which rendered every single answer twice until the user reloaded.
   test('sendMessage does not re-append a reply the WebSocket already delivered', async () => {
-    const sse = 'event: token\ndata: {"text":"hi"}\n\nevent: done\ndata: {"message_id":"a1"}\n\n';
+    const sse =
+      'event: token\ndata: {"text":"hi"}\n\nevent: citation\ndata: {"source":"Doc","passage":"proof"}\n\nevent: done\ndata: {"message_id":"a1"}\n\n';
     const realFetch = globalThis.fetch;
     globalThis.fetch = mock(
       async () => new Response(sse, { status: 200 }),
@@ -416,6 +449,9 @@ describe('chat store', () => {
 
     const { messages, streaming } = useChatStore.getState();
     expect(messages.filter((m) => m.id === 'a1')).toHaveLength(1);
+    expect(messages.find((m) => m.id === 'a1')?.citations).toEqual([
+      { source: 'Doc', passage: 'proof' },
+    ]);
     expect(streaming).toBe(false);
   });
 

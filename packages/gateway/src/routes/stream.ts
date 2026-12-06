@@ -14,6 +14,7 @@ import { getUserLlmKeys, resolveAgentCapabilities } from '../lib/llm-keys.js';
 import { assertIsConversationParticipant } from '../lib/tenant.js';
 import { authMiddleware } from '../middleware/auth.js';
 import { runAgentTurn } from '../orchestration/agent-orchestrator.js';
+import type { KbCitation } from '../tools/knowledge-base.js';
 import { extractAndStore } from '../tools/memory.js';
 import type { AppEnv } from '../types.js';
 import { broadcastToConversation } from '../ws/handler.js';
@@ -21,6 +22,15 @@ import { broadcastToConversation } from '../ws/handler.js';
 export const streamRoutes = new Hono<AppEnv>();
 
 streamRoutes.use('/*', authMiddleware);
+
+function clientCitation(cite: KbCitation) {
+  return {
+    source: `${cite.doc_name}（${cite.kb_name}）`,
+    passage: cite.excerpt,
+    doc_id: cite.doc_id,
+    kb_id: cite.kb_id,
+  };
+}
 
 const DEFAULT_SYSTEM_PROMPT =
   '你是一个智能助手，能够帮助用户回答问题、处理任务。你可以使用 web_search 工具搜索实时信息。回答时请用用户使用的语言。';
@@ -43,7 +53,7 @@ function sseEvents(c: Context<AppEnv>, events: Array<{ event: string; data: unkn
 // one question 25 seconds apart. Process-local is the right scope: the gateway
 // is single-instance by design, exactly like the WS registry, the nonce cache
 // and the rate limiter.
-const inFlight = new Map<string, number>();
+const inFlight = new Map<string, { since: number }>();
 
 // A claim is only honoured while it is fresh. Nothing bounds a turn: the LLM
 // calls carry no timeout, so a provider that accepts the connection and then
@@ -54,11 +64,14 @@ const inFlight = new Map<string, number>();
 const CLAIM_TTL_MS = 5 * 60_000;
 
 /** Take the claim for this message, unless a live one is already held. */
-function claimTurn(messageId: string, now: number): boolean {
+function claimTurn(messageId: string, now: number) {
   const heldAt = inFlight.get(messageId);
-  if (heldAt !== undefined && now - heldAt < CLAIM_TTL_MS) return false;
-  inFlight.set(messageId, now);
-  return true;
+  if (heldAt !== undefined && now - heldAt.since < CLAIM_TTL_MS) return undefined;
+  const claim = { since: now };
+  inFlight.set(messageId, claim);
+  return () => {
+    if (inFlight.get(messageId) === claim) inFlight.delete(messageId);
+  };
 }
 
 streamRoutes.get('/:conversationId/:messageId', async (c) => {
@@ -88,18 +101,22 @@ streamRoutes.get('/:conversationId/:messageId', async (c) => {
   // insert and release, after which it sees a free slot and buys a second
   // completion. That race is the ordinary one — a reload arriving as the turn
   // lands.
-  const claimed = claimTurn(messageId, Date.now());
+  const release = claimTurn(messageId, Date.now());
 
   const [existing] = await db
     .select({ id: messages.id, content: messages.content })
     .from(messages)
     .where(eq(messages.in_reply_to, messageId))
-    .limit(1);
+    .limit(1)
+    .catch((error: unknown) => {
+      release?.();
+      throw error;
+    });
 
   // Answered already: replay it. This is the reconnect after a finished turn,
   // and it must not leave the reader looking at an empty bubble.
   if (existing) {
-    if (claimed) inFlight.delete(messageId);
+    release?.();
     return sseEvents(c, [
       { event: 'token', data: { text: existing.content ?? '' } },
       { event: 'done', data: { message_id: existing.id } },
@@ -109,7 +126,7 @@ streamRoutes.get('/:conversationId/:messageId', async (c) => {
   // Someone else is generating it. Say so rather than starting a second turn —
   // the answer reaches every open client over the WS broadcast below, so
   // declining costs the reader nothing.
-  if (!claimed) {
+  if (!release) {
     return sseEvents(c, [{ event: 'error', data: { message: 'already_generating' } }]);
   }
 
@@ -190,12 +207,7 @@ streamRoutes.get('/:conversationId/:messageId', async (c) => {
             onCitation: (cite) =>
               stream.writeSSE({
                 event: 'citation',
-                data: JSON.stringify({
-                  source: `${cite.doc_name}（${cite.kb_name}）`,
-                  passage: cite.excerpt,
-                  doc_id: cite.doc_id,
-                  kb_id: cite.kb_id,
-                }),
+                data: JSON.stringify(clientCitation(cite)),
               }),
           },
         });
@@ -221,6 +233,7 @@ streamRoutes.get('/:conversationId/:messageId', async (c) => {
             sender_type: 'agent',
             sender_id: agent.id,
             content: fullContent,
+            citations: citations.map(clientCitation),
             in_reply_to: messageId,
           },
         });
@@ -262,7 +275,7 @@ streamRoutes.get('/:conversationId/:messageId', async (c) => {
         // Released on failure too, or one dropped turn would wedge that message
         // permanently: no reply row exists to replay, and every retry would be
         // turned away as already generating.
-        inFlight.delete(messageId);
+        release();
       }
     }),
   );

@@ -277,6 +277,9 @@ export const bn: Resources = {
     configSaveError: 'সংরক্ষণ ব্যর্থ, আবার চেষ্টা করুন',
   },
   conversations: {
+    unreadOnly: 'শুধু অপঠিত',
+    noUnread: 'কোনো অপঠিত কথোপকথন নেই',
+    actions: '{{title}} এর বিকল্প',
     title: 'কথোপকথন',
     new: 'নতুন কথোপকথন',
     searchPlaceholder: 'খুঁজুন...',
@@ -390,6 +393,9 @@ export const bn: Resources = {
     policySaveFailed: 'নীতি সংরক্ষণ ব্যর্থ',
   },
   memory: {
+    saveMessage: 'স্মৃতিতে রাখুন',
+    saved: 'স্মৃতিতে রাখা হয়েছে',
+    noMatches: 'কোনো মিল পাওয়া যায়নি',
     title: 'স্মৃতি',
     searchPlaceholder: 'স্মৃতির মধ্যে খুঁজুন...',
     titlePlaceholder: 'শিরোনাম',
@@ -404,6 +410,7 @@ export const bn: Resources = {
     pin: 'পিন করুন',
     unpin: 'পিন সরান',
     delete: 'মুছুন',
+    changeQueued: 'পরিবর্তনটি সারিতে আছে। ফলাফল দেখতে কিছুক্ষণ পর তালিকাটি রিফ্রেশ করুন।',
     noEmbedding:
       'আগে সেটিংসে একটি এমবেডিং সরবরাহকারী ঠিক করুন (OpenAI, ZhipuAI GLM, Qwen, বা স্থানীয় Ollama) — সেটি ছাড়া এই স্মৃতি কখনও খুঁজে পাওয়া যাবে না।',
     saveFailed: 'সেই স্মৃতিটি সংরক্ষিত হয়নি। আবার চেষ্টা করুন।',
@@ -430,6 +437,7 @@ export const bn: Resources = {
     statusFailed: 'ব্যর্থ',
   },
   message: {
+    send: 'বার্তা পাঠান',
     roleYou: 'আপনি',
     roleOwnAgent: 'আপনার এজেন্ট',
     rolePeerAgent: 'সহযোগী এজেন্ট',
@@ -446,6 +454,9 @@ export const bn: Resources = {
     statusCallingTool: '{{tool}} ডাকা হচ্ছে...',
     statusAnsweringPeer: 'পরিচিতিকে উত্তর দিচ্ছে...',
     uploading: 'আপলোড হচ্ছে…',
+    uploadImageLimit: 'ছবির আকার 5 MiB বা তার কম করুন',
+    uploadDocumentLimit: 'ফাইলের আকার সর্বোচ্চ 10 MiB হতে পারে',
+    uploadFormat: 'এই ফাইল ফরম্যাট সমর্থিত নয়',
     uploadFailed: 'আপলোড ব্যর্থ',
     removeAttachment: '{{name}} সরান',
     downloadAttachment: '{{name}} ডাউনলোড করুন',

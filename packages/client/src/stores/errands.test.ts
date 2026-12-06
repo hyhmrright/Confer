@@ -1,19 +1,12 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Mock the HTTP layer so store logic is tested without a real backend. Export the
 // full named set the module surface uses, so the mock can't leak a partial api
 // object into other store tests sharing the process.
 const get = mock(async (_path: string) => ({}) as unknown);
 const post = mock(async (_path: string, _body: unknown) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get, post },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({ get, post });
 
 const { useErrandsStore } = await import('./errands.js');
 

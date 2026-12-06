@@ -31,6 +31,8 @@
 ./infra/backup.sh install --directory /Volumes/BackupDisk/confer --key /安全目录/confer.backup.key
 ```
 
+备份进程持有目录内 `.backup-lock` 文件的内核排他锁，退出或崩溃时由系统释放。保留该文件；Linux 主机需要提供 `flock` 命令。
+
 自定义目录要求 0700；目录名不能含冒号或逗号。需要使用相同的 `--directory`、`--key` 参数查看状态或重新安装调度。Compose 文件与项目名可用 `--compose /路径/compose.yml --project 项目名` 指定。安装调度后移动 checkout、改变 Bun/Docker 可执行文件路径，需要重装调度。
 
 ## 备份内容与一致性

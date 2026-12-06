@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -11,6 +19,7 @@ import {
   stopFlags,
   storedDomain,
   validateDomain,
+  waitForHealth,
   withEnvValue,
 } from './index.js';
 
@@ -36,6 +45,7 @@ describe('parseArgs', () => {
   });
 
   test('reads flags written either way', () => {
+    expect(ok(['--dir=/tmp/a=b'])).toEqual(ok(['--dir', '/tmp/a=b']));
     expect(ok(['--port=8080']).port).toBe(8080);
     expect(ok(['--port', '8080']).port).toBe(8080);
   });
@@ -223,28 +233,47 @@ describe('renderEnvFile', () => {
 // the guard compared an unresolved argv[1] against a resolved import.meta.url,
 // so `npx confer-cli` did nothing at all and still exited 0.
 describe('the binary the CLI ships', () => {
-  test('does its job when invoked through a bin symlink', () => {
+  test('installs both Compose files and runs the npm bin symlink from a clean tarball', () => {
     const dir = mkdtempSync(join(tmpdir(), 'confer-cli-entry-'));
     try {
-      const bundle = join(dir, 'confer.mjs');
-      const built = spawnSync(
-        'bun',
-        ['build', join(import.meta.dir, 'index.ts'), '--target=node', '--outfile', bundle],
-        { encoding: 'utf8' },
+      const source = join(import.meta.dir, '..');
+      const cwd = join(dir, 'packages', 'cli');
+      mkdirSync(cwd, { recursive: true });
+      for (const input of ['package.json', 'src']) {
+        cpSync(join(source, input), join(cwd, input), { recursive: true });
+      }
+      const composeFiles = ['docker-compose.ghcr.yml', 'docker-compose.tls.yml'];
+      for (const file of composeFiles) cpSync(join(source, '../..', file), join(dir, file));
+      execFileSync('npm', ['pack', '--pack-destination', dir], { cwd, stdio: 'pipe' });
+      const archive = readdirSync(dir).find((name) => name.endsWith('.tgz'));
+      if (!archive) throw new Error('npm pack produced no tarball');
+      const install = join(dir, 'install');
+      execFileSync(
+        'npm',
+        [
+          'install',
+          '--offline',
+          '--no-audit',
+          '--no-fund',
+          '--prefix',
+          install,
+          join(dir, archive),
+        ],
+        { stdio: 'pipe' },
       );
-      expect(built.status).toBe(0);
-
-      // What `npm install` creates: node_modules/.bin/confer -> the real file.
-      const shim = join(dir, 'confer');
-      symlinkSync(bundle, shim);
-
-      const ran = spawnSync('node', [shim, '--help'], { encoding: 'utf8' });
-      expect(ran.status).toBe(0);
-      expect(ran.stdout).toContain('run a self-hosted Confer instance');
+      const modules = join(install, 'node_modules');
+      for (const file of composeFiles) {
+        expect(readFileSync(join(modules, 'confer-cli', 'dist', file), 'utf8')).toBe(
+          readFileSync(join(dir, file), 'utf8'),
+        );
+      }
+      expect(
+        execFileSync('node', [join(modules, '.bin/confer'), '--help'], { encoding: 'utf8' }),
+      ).toContain('run a self-hosted Confer instance');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 30000);
 });
 
 // The CLI ships a copy of the repo's compose file rather than its own, so these
@@ -301,16 +330,42 @@ describe('the TLS overlay the CLI ships', () => {
     'utf8',
   );
 
-  test('adds the TLS terminator', () => {
-    expect(overlay).toContain('\n  caddy:');
-    expect(overlay).toContain('"443:443"');
-  });
-
-  test('takes the published port away from the client', () => {
-    // Both would otherwise bind 80. Compose MERGES sequences, so only an
-    // explicit !override empties the base file's list — a bare `ports: []`
-    // here would leave the collision in place.
-    expect(overlay).toContain('ports: !override []');
+  test('only Caddy publishes HTTP and HTTPS after merging the TLS overlay', () => {
+    const root = join(import.meta.dir, '../../..');
+    const rendered = execFileSync(
+      'docker',
+      [
+        'compose',
+        '--env-file',
+        '/dev/null',
+        '-f',
+        'docker-compose.ghcr.yml',
+        '-f',
+        'docker-compose.tls.yml',
+        'config',
+        '--format',
+        'json',
+      ],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          PUBLIC_HOST: 'fixture.example',
+          JWT_SECRET: 'fixture',
+          ENCRYPTION_KEY: 'fixture',
+          EXPOSE_PORT: '80',
+        },
+      },
+    );
+    const { services } = JSON.parse(rendered);
+    expect(services.client.ports ?? []).toEqual([]);
+    expect(services.caddy.ports).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ published: '80', target: 80, protocol: 'tcp' }),
+        expect.objectContaining({ published: '443', target: 443, protocol: 'tcp' }),
+      ]),
+    );
   });
 
   test('demands a domain rather than defaulting to one', () => {
@@ -320,3 +375,16 @@ describe('the TLS overlay the CLI ships', () => {
     expect(overlay).not.toContain('${PUBLIC_HOST:-');
   });
 });
+
+test('startup deadline includes a connection that never returns headers', async () => {
+  const server = Bun.serve({
+    port: 0,
+    hostname: '127.0.0.1',
+    fetch: () => new Promise<Response>(() => {}),
+  });
+  try {
+    expect(await waitForHealth(server.url.href, 80)).toBe(false);
+  } finally {
+    server.stop(true);
+  }
+}, 1500);

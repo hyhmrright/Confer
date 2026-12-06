@@ -7,13 +7,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 
-const DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://confer:confer@127.0.0.1:5433/confer_test';
+import { assertTestDatabase, testDatabaseUrl } from '../src/test/database.js';
+
+const DATABASE_URL = testDatabaseUrl();
 
 const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), '../drizzle');
 
 const sql = postgres(DATABASE_URL, { max: 1 });
 
+await assertTestDatabase(sql, DATABASE_URL);
 await sql.unsafe('DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
 
 const files = (await readdir(migrationsDir)).filter((f) => f.endsWith('.sql')).sort();

@@ -98,7 +98,7 @@ updates:
         exclude-patterns: ['qdrant/qdrant', 'pgsty/silo']
         update-types: [minor, patch]
 
-  # infra/*.Dockerfile. alpine is pinned at 3.24 and needs review rather than a
+  # infra/*.Dockerfile. alpine is pinned at 3.25 and needs review rather than a
   # reflex merge: the client image depends on Alpine's own nginx build for the
   # brotli module, and reverting that base is fatal to the container. oven/bun:1
   # floats by design — see the deploy notes in CLAUDE.md.

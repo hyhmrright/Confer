@@ -19,7 +19,7 @@ One command starts the whole platform:
 | `gateway` | built from `infra/gateway.Dockerfile` | Hono API, A2A endpoints, WebSocket — **single replica, see below** |
 | `migrate` | one-shot | runs Drizzle migrations, then exits |
 | `postgres` | `postgres:18-alpine` | primary datastore |
-| `qdrant` | `qdrant/qdrant:v1.19.0` | vector search for the RAG knowledge base |
+| `qdrant` | `qdrant/qdrant:v1.20.3` | vector search for the RAG knowledge base |
 | `minio` | `pgsty/silo` | S3-compatible file storage |
 
 > **Do not scale `gateway` past one replica.** WebSocket connections, A2A replay

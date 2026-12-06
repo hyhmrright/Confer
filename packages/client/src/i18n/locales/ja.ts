@@ -284,6 +284,9 @@ export const ja: Resources = {
     configSaveError: '保存に失敗しました。再試行してください',
   },
   conversations: {
+    unreadOnly: '未読のみ',
+    noUnread: '未読の会話はありません',
+    actions: '「{{title}}」の操作',
     title: '会話',
     new: '新規会話',
     searchPlaceholder: '検索...',
@@ -399,6 +402,9 @@ export const ja: Resources = {
     policySaveFailed: 'ポリシーの保存に失敗しました',
   },
   memory: {
+    saveMessage: 'メモリに保存',
+    saved: 'メモリに保存しました',
+    noMatches: '一致するメモリはありません',
     title: 'メモリ',
     searchPlaceholder: 'メモリを検索...',
     titlePlaceholder: 'タイトル',
@@ -413,6 +419,7 @@ export const ja: Resources = {
     pin: 'ピン留め',
     unpin: 'ピン留め解除',
     delete: '削除',
+    changeQueued: '変更を受け付けました。しばらくしてから一覧を更新してください。',
     noEmbedding:
       'まず設定で embedding プロバイダ（OpenAI・智譜 GLM・Qwen、またはローカルの Ollama）を設定してください。ないとこのメモリは呼び出せません。',
     saveFailed: 'このメモリは保存されませんでした。もう一度お試しください。',
@@ -441,6 +448,7 @@ export const ja: Resources = {
     statusFailed: '失敗',
   },
   message: {
+    send: 'メッセージを送信',
     roleYou: 'あなた',
     roleOwnAgent: 'あなたのエージェント',
     rolePeerAgent: '相手のエージェント',
@@ -457,6 +465,9 @@ export const ja: Resources = {
     statusCallingTool: '{{tool}} を呼び出し中...',
     statusAnsweringPeer: '連絡先に回答中...',
     uploading: 'アップロード中…',
+    uploadImageLimit: '画像を 5 MiB 以下に縮小してください',
+    uploadDocumentLimit: 'ファイルは 10 MiB 以下にしてください',
+    uploadFormat: '未対応のファイル形式です',
     uploadFailed: 'アップロードに失敗しました',
     removeAttachment: '{{name}} を削除',
     downloadAttachment: '{{name}} をダウンロード',

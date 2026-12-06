@@ -17,7 +17,7 @@
 | `gateway` | 由 `infra/gateway.Dockerfile` 构建 | Hono API、A2A 端点、WebSocket——**单副本,原因见下** |
 | `migrate` | 一次性任务 | 执行 Drizzle 迁移后退出 |
 | `postgres` | `postgres:18-alpine` | 主数据存储 |
-| `qdrant` | `qdrant/qdrant:v1.20.0` | RAG 知识库的向量检索 |
+| `qdrant` | `qdrant/qdrant:v1.20.3` | RAG 知识库的向量检索 |
 | `minio` | `pgsty/silo` | S3 兼容的文件存储 |
 
 > **不要把 `gateway` 扩到一个副本以上。**WebSocket 连接、A2A 重放 nonce 和限流计数
@@ -422,3 +422,5 @@ Qdrant 1.19.2 → 1.20.0 已在停止旧实例后复制的生产卷上启动验�
 完整操作见 [自动备份与恢复验证](11-backup-recovery.md)。先部署当前网关，再运行 `./infra/backup.sh backup` 完成首次加密全量备份与真实隔离恢复验证，最后 `./infra/backup.sh install` 注册每天北京时间 03:00 的本地调度，默认保留最近 7 份验证通过的备份。
 
 备份包括 Postgres、Qdrant snapshots/向量、上传文件、恢复密钥配置，以及这四个服务的运行镜像；源服务在一致性采集期间短暂进入维护，采集结束即恢复访问。主密钥单独保存在代码仓库/备份目录之外，需要独立离线保管；默认本机存储需要另做异地副本。
+
+本地 `infra/deploy.sh` 在构建前暂存运行镜像，等待所选服务健康后才轮换 `:previous`。构建或启动失败时，原回滚点仍可用，重试沿用暂存镜像。

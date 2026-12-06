@@ -1,15 +1,9 @@
 import type { LLMProvider } from '@confer/agent-runtime';
 import { newId } from '@confer/shared';
-import { getDb } from '../db/connection.js';
-import { agentMemories } from '../db/schema.js';
 import { type EmbeddingProvider, embedTexts } from '../lib/embedding.js';
 import { extractFacts } from '../lib/memory-extract.js';
-import {
-  ensureMemoryCollection,
-  type MemoryHit,
-  searchMemories,
-  upsertMemory,
-} from '../lib/memory-store.js';
+import { ensureMemoryCollection, type MemoryHit, searchLiveMemories } from '../lib/memory-store.js';
+import { writeMemory } from '../lib/memory-writes.js';
 
 // Above this cosine similarity, a candidate fact is considered already known
 // and is skipped (Mem0's NOOP semantics).
@@ -39,7 +33,6 @@ export async function extractAndStore(input: ExtractAndStoreInput): Promise<void
   if (facts.length === 0) return;
 
   const vectors = await embedTexts(facts, input.embeddingKey, input.embeddingProvider);
-  const db = getDb();
   const seen = new Set<string>();
 
   for (let i = 0; i < facts.length; i++) {
@@ -52,7 +45,7 @@ export async function extractAndStore(input: ExtractAndStoreInput): Promise<void
     seen.add(text);
 
     // Dedup: skip if a near-identical memory already exists.
-    const similar = await searchMemories(
+    const similar = await searchLiveMemories(
       vector,
       input.userId,
       1,
@@ -62,21 +55,13 @@ export async function extractAndStore(input: ExtractAndStoreInput): Promise<void
     if (similar.length > 0) continue;
 
     const memoryId = newId();
-    // PG row is written first; if the Qdrant upsert throws, the row persists (listable/manageable) but won't be recall-searchable until re-indexed. Acceptable for the fire-and-forget caller.
-    await db.insert(agentMemories).values({
-      id: memoryId,
-      user_id: input.userId,
+    await writeMemory(memoryId, input.userId, {
+      kind: 'create',
       title: text.slice(0, 80),
       content: text,
       source: input.source,
-    });
-    await upsertMemory({
-      memoryId,
-      userId: input.userId,
-      text,
       vector,
       provider: input.embeddingProvider,
-      source: input.source,
     });
   }
 }
@@ -112,7 +97,7 @@ export async function recallMemories(
   ]);
   const vector = vectors[0];
   if (!vector) return { fragment: '', hits: [] };
-  const hits = await searchMemories(
+  const hits = await searchLiveMemories(
     vector,
     userId,
     RECALL_TOP_K,

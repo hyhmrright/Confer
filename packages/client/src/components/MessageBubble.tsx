@@ -1,5 +1,5 @@
 import { permissionRequestEventSchema, systemNoticeSchema } from '@confer/shared';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -10,6 +10,7 @@ import type { Message } from '../stores/chat.js';
 import { useContactsStore } from '../stores/contacts.js';
 import { AnswerFeedback } from './AnswerFeedback.js';
 import { CitationCapsule } from './CitationCapsule.js';
+import { CreateMemoryForm } from './CreateMemoryForm.js';
 import { MessageAttachments } from './MessageAttachments.js';
 import { MessageEntry } from './MessageEntry.js';
 import { PermissionCard } from './PermissionCard.js';
@@ -27,6 +28,7 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
   // formatTime() below reads the active locale; without this subscription memo
   // would freeze every visible timestamp in the previous language after a switch.
   const { t } = useTranslation();
+  const [memoryAction, setMemoryAction] = useState<'idle' | 'editing' | 'saved' | 'queued'>('idle');
   const isPeer = message.sender_type === 'peer_agent';
   const ownerName = useAuthStore((s) => s.user?.display_name ?? s.user?.username);
   // Peer turns carry only the peer's row id. The contact list already holds that
@@ -96,6 +98,27 @@ export const MessageBubble = memo(function MessageBubble({ message }: { message:
       </div>
       {['agent', 'own_agent', 'peer_agent'].includes(message.sender_type) &&
         message.content_type === 'text' && <AnswerFeedback messageId={message.id} />}
+      {message.content_type === 'text' &&
+        message.content?.trim() &&
+        (memoryAction === 'editing' ? (
+          <CreateMemoryForm
+            content={message.content}
+            onCancel={() => setMemoryAction('idle')}
+            onSaved={(queued) => setMemoryAction(queued ? 'queued' : 'saved')}
+          />
+        ) : memoryAction === 'idle' ? (
+          <button
+            type="button"
+            className="text-xs py-1 text-ink-secondary hover:text-primary-400"
+            onClick={() => setMemoryAction('editing')}
+          >
+            {t('memory.saveMessage')}
+          </button>
+        ) : (
+          <p role="status" className="text-xs text-ink-secondary">
+            {t(memoryAction === 'queued' ? 'memory.changeQueued' : 'memory.saved')}
+          </p>
+        ))}
       {message.attachments && <MessageAttachments attachments={message.attachments} />}
       {message.citations && <CitationCapsule citations={message.citations} />}
     </MessageEntry>

@@ -285,6 +285,9 @@ export const en: Resources = {
     configSaveError: 'Failed to save, please retry',
   },
   conversations: {
+    unreadOnly: 'Unread only',
+    noUnread: 'No unread conversations',
+    actions: 'Actions for {{title}}',
     title: 'Conversations',
     new: 'New chat',
     searchPlaceholder: 'Search...',
@@ -400,6 +403,9 @@ export const en: Resources = {
     policySaveFailed: 'Failed to save policy',
   },
   memory: {
+    saveMessage: 'Save to memory',
+    saved: 'Memory saved',
+    noMatches: 'No matching memories',
     title: 'Memory',
     searchPlaceholder: 'Search memories...',
     titlePlaceholder: 'Title',
@@ -414,6 +420,7 @@ export const en: Resources = {
     pin: 'Pin',
     unpin: 'Unpin',
     delete: 'Delete',
+    changeQueued: 'Your change is queued. Refresh the list shortly to see the result.',
     noEmbedding:
       'Set up an embedding provider in Settings first (OpenAI, ZhipuAI GLM, Qwen, or a local Ollama) — without one this memory could never be recalled.',
     saveFailed: 'That memory was not saved. Try again.',
@@ -441,6 +448,7 @@ export const en: Resources = {
     statusFailed: 'Failed',
   },
   message: {
+    send: 'Send message',
     roleYou: 'You',
     roleOwnAgent: 'Your agent',
     rolePeerAgent: 'Peer agent',
@@ -457,6 +465,9 @@ export const en: Resources = {
     statusCallingTool: 'Calling {{tool}}...',
     statusAnsweringPeer: 'Answering a contact...',
     uploading: 'Uploading…',
+    uploadImageLimit: 'Resize the image to 5 MiB or less',
+    uploadDocumentLimit: 'Files must be 10 MiB or smaller',
+    uploadFormat: 'Unsupported file format',
     uploadFailed: 'Upload failed',
     removeAttachment: 'Remove {{name}}',
     downloadAttachment: 'Download {{name}}',

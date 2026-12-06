@@ -31,7 +31,7 @@ export function DemoPage() {
     <main className="max-w-2xl mx-auto p-6 space-y-6 text-ink-primary">
       <div className="flex justify-between">
         <Link to="/">{t('features.back')}</Link>
-        <LanguageSwitcherCompact />
+        <LanguageSwitcherCompact placement="block-end" />
       </div>
       <h1 className="font-display text-3xl">{t('features.demo')}</h1>
       <p className="text-sm text-ink-secondary">{t('features.demoHint')}</p>

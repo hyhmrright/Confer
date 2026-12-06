@@ -1,10 +1,10 @@
 import { mock } from 'bun:test';
+import { testDatabaseUrl } from './database.js';
 
 // Preloaded before any gateway test (see bunfig.toml). Points the app at the
 // isolated test backend stack (docker-compose.test.yml) and supplies the env
-// vars getEnv() requires. Real env values (e.g. in CI) take precedence.
+// vars getEnv() requires. Fixture writes must stay on the isolated stack.
 const TEST_ENV: Record<string, string> = {
-  DATABASE_URL: 'postgres://confer:confer@127.0.0.1:5433/confer_test',
   QDRANT_URL: 'http://127.0.0.1:6335',
   MINIO_ENDPOINT: '127.0.0.1',
   MINIO_PORT: '9002',
@@ -18,6 +18,7 @@ const TEST_ENV: Record<string, string> = {
   NODE_ENV: 'test',
 };
 
+process.env.DATABASE_URL = testDatabaseUrl();
 for (const [key, value] of Object.entries(TEST_ENV)) {
   if (!process.env[key]) process.env[key] = value;
 }

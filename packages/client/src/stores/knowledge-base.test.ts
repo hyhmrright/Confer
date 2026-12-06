@@ -1,19 +1,12 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // Mock the HTTP layer so store logic is tested without a real backend.
 const get = mock(async (_path: string) => ({}) as unknown);
 const post = mock(async (_path: string, _body: unknown) => ({}) as unknown);
 const del = mock(async (_path: string) => ({}) as unknown);
 const postForm = mock(async (_path: string, _form: FormData) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { get, post, delete: del, postForm },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({ get, post, delete: del, postForm });
 
 const { useKbStore } = await import('./knowledge-base.js');
 

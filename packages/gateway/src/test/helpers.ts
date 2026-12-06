@@ -6,9 +6,12 @@ import { getDb } from '../db/connection.js';
 import { sessions, users } from '../db/schema.js';
 import { settleDetached } from '../lib/background.js';
 
+import { assertTestDatabase, testDatabaseUrl } from './database.js';
+
 // Dedicated admin connection for truncation/teardown, separate from the
 // connection the app uses through getDb().
-const adminSql = postgres(process.env.DATABASE_URL ?? '', { max: 1 });
+const target = testDatabaseUrl();
+const adminSql = postgres(target, { max: 1 });
 
 export async function resetDb(): Promise<void> {
   // Drain first. A turn detaches its memory extraction, an approval detaches
@@ -19,6 +22,7 @@ export async function resetDb(): Promise<void> {
   // deadlock_timeout) or queues behind it until the test times out. See
   // `lib/background.ts`.
   await settleDetached();
+  await assertTestDatabase(adminSql, target);
 
   const rows = await adminSql<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables WHERE schemaname = 'public'

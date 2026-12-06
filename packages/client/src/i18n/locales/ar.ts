@@ -295,6 +295,9 @@ export const ar: Resources = {
     configSaveError: 'فشل الحفظ، يرجى إعادة المحاولة',
   },
   conversations: {
+    unreadOnly: 'غير المقروءة فقط',
+    noUnread: 'لا توجد محادثات غير مقروءة',
+    actions: 'إجراءات {{title}}',
     title: 'المحادثات',
     new: 'محادثة جديدة',
     searchPlaceholder: 'بحث...',
@@ -409,6 +412,9 @@ export const ar: Resources = {
     policySaveFailed: 'فشل حفظ السياسة',
   },
   memory: {
+    saveMessage: 'حفظ في الذاكرة',
+    saved: 'تم الحفظ في الذاكرة',
+    noMatches: 'لا توجد ذكريات مطابقة',
     title: 'الذاكرة',
     searchPlaceholder: 'ابحث في الذكريات...',
     titlePlaceholder: 'العنوان',
@@ -423,6 +429,7 @@ export const ar: Resources = {
     pin: 'تثبيت',
     unpin: 'إلغاء التثبيت',
     delete: 'حذف',
+    changeQueued: 'التغيير في قائمة الانتظار. حدّث القائمة بعد قليل للاطّلاع على النتيجة.',
     noEmbedding:
       'اضبط مزوّد تضمين في الإعدادات أولًا (OpenAI أو ZhipuAI GLM أو Qwen أو Ollama محلي) — بدونه لا يمكن استرجاع هذه الذكرى أبدًا.',
     saveFailed: 'لم تُحفظ تلك الذكرى. حاول مرة أخرى.',
@@ -449,6 +456,7 @@ export const ar: Resources = {
     statusFailed: 'فشلت',
   },
   message: {
+    send: 'إرسال الرسالة',
     roleYou: 'أنت',
     roleOwnAgent: 'وكيلك',
     rolePeerAgent: 'وكيل نظير',
@@ -465,6 +473,9 @@ export const ar: Resources = {
     statusCallingTool: 'يستدعي {{tool}}...',
     statusAnsweringPeer: 'يجيب على جهة اتصال...',
     uploading: 'جارٍ الرفع…',
+    uploadImageLimit: 'صغّر الصورة إلى 5 MiB أو أقل',
+    uploadDocumentLimit: 'الحد الأقصى لحجم الملف هو 10 MiB',
+    uploadFormat: 'تنسيق الملف غير مدعوم',
     uploadFailed: 'فشل الرفع',
     removeAttachment: 'إزالة {{name}}',
     downloadAttachment: 'تنزيل {{name}}',

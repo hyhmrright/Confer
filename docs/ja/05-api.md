@@ -271,7 +271,7 @@ POST   /api/v1/knowledge-bases/{kb_id}/documents/{doc_id}/retry # 再取り込�
 
 すべてのエンドポイントは `user.sub` にスコープされる。他人の kb やドキュメントにアクセスすると `404` を返す（`403` ではない。存在そのものを漏らさないため）。
 
-> リバースプロキシは 10 MB のリクエストボディを通す必要がある。`infra/nginx.conf` は `/api/` に `client_max_body_size 10m` を設定している。nginx 既定の 1 MB のままだと、1–10 MB のファイルは gateway に届きすらせず、ブラウザは nginx 自身の 413 ページを受け取る。
+> リバースプロキシは 11 MB のリクエストボディを通す必要がある。`infra/nginx.conf` は `/api/` に `client_max_body_size 11m` を設定している。nginx 既定の 1 MB のままだと、1–10 MB のファイルは gateway に届きすらせず、ブラウザは nginx 自身の 413 ページを受け取る。
 
 ### ファイル添付
 

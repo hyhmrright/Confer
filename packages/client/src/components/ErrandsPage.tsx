@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import type { TranslationKey } from '../i18n/index.js';
 import { api } from '../lib/api.js';
 import { INPUT_FIELD_CLS } from '../lib/styles.js';
-import type { ErrandCard as Card } from '../stores/errands.js';
+import { type ErrandCard as Card, useErrandsStore } from '../stores/errands.js';
 import { ErrandCard } from './ErrandCard.js';
 
 interface Errand {
@@ -29,6 +29,13 @@ const labels: Record<string, TranslationKey> = {
 export function ErrandsPage() {
   const { t } = useTranslation();
   const [rows, setRows] = useState<Errand[]>([]);
+  const [title, setTitle] = useState('');
+  const createErrand = useErrandsStore((s) => s.createErrand);
+  const creating = useErrandsStore((s) => s.creating);
+  const titleInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (location.hash === '#new-task') titleInput.current?.focus();
+  }, []);
   const [id, setId] = useState('');
   const [detail, setDetail] = useState<{ errand: Errand; events: Event[]; cards: Card[] } | null>(
     null,
@@ -41,6 +48,7 @@ export function ErrandsPage() {
   const load = useCallback(async () => {
     const result = await api.get<{ errands: Errand[] }>('/errands');
     setRows(result.errands);
+    setId((current) => current || result.errands[0]?.id || '');
   }, []);
   useEffect(() => {
     void load().catch(() => setError(true));
@@ -90,24 +98,66 @@ export function ErrandsPage() {
   return (
     <main className="max-w-3xl mx-auto p-6 space-y-5 text-ink-primary">
       <Link to="/">{t('features.back')}</Link>
-      <h1 className="text-xl">{t('features.tasks')}</h1>
+      <h1 className="font-display text-3xl">{t('features.tasks')}</h1>
       <p className="text-xs text-ink-secondary">{t('features.taskHint')}</p>
-      <select
-        aria-label={t('features.tasks')}
-        className={INPUT_FIELD_CLS}
-        disabled={busy}
-        value={id}
-        onChange={(e) => setId(e.target.value)}
+      <form
+        className="rounded-xl border border-dark-border bg-dark-panel p-4 space-y-3"
+        onSubmit={async (event) => {
+          event.preventDefault();
+          if (!title.trim() || creating) return;
+          setError(false);
+          if (!(await createErrand(title.trim()))) {
+            setError(true);
+            return;
+          }
+          setTitle('');
+          await load().catch(() => setError(true));
+        }}
       >
-        <option value="">—</option>
-        {rows.map((row) => (
-          <option key={row.id} value={row.id}>
-            {row.title}
-          </option>
-        ))}
-      </select>
+        <label className="block font-medium" htmlFor="new-task">
+          {t('errand.createTitle')}
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={titleInput}
+            id="new-task"
+            maxLength={255}
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={t('errand.titlePlaceholder')}
+            className={`${INPUT_FIELD_CLS} flex-1 min-w-36`}
+          />
+          <button
+            type="submit"
+            disabled={!title.trim() || creating}
+            className="rounded-lg px-4 py-2 bg-primary-600 text-white disabled:opacity-50"
+          >
+            {t(creating ? 'errand.creating' : 'errand.create')}
+          </button>
+        </div>
+      </form>
+      {rows.length > 0 && (
+        <nav aria-label={t('features.tasks')} className="grid gap-2 sm:grid-cols-2">
+          {rows.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              disabled={busy}
+              aria-current={id === row.id ? 'true' : undefined}
+              onClick={() => setId(row.id)}
+              className={`flex min-w-0 items-center justify-between gap-3 text-start rounded-xl border p-3 ${id === row.id ? 'border-primary-500 bg-dark-active' : 'border-dark-border bg-dark-panel hover:bg-dark-hover'}`}
+            >
+              <span className="truncate">{row.title}</span>
+              <span className="shrink-0 text-xs text-ink-secondary">
+                {t(labels[row.status] ?? 'features.running')}
+              </span>
+            </button>
+          ))}
+        </nav>
+      )}
       {detail && (
-        <section className="space-y-4">
+        <section className="space-y-4 rounded-xl border border-dark-border bg-dark-panel p-5">
           <h2>
             {detail.errand.title} · {t(labels[detail.errand.status] ?? 'features.running')}
           </h2>

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '../lib/api.js';
 import { INPUT_FIELD_CLS } from '../lib/styles.js';
 import { useMemoriesStore } from '../stores/memories.js';
 
@@ -9,7 +10,7 @@ export function MemoryEditor({ id, content }: { id: string; content: string }) {
   const [value, setValue] = useState(content);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   return (
     <div className="text-xs mt-2">
       <button
@@ -27,12 +28,14 @@ export function MemoryEditor({ id, content }: { id: string; content: string }) {
           onSubmit={async (e) => {
             e.preventDefault();
             setBusy(true);
-            setError(false);
+            setError(null);
             try {
               await update(id, { content: value });
               setOpen(false);
-            } catch {
-              setError(true);
+            } catch (err) {
+              const queued = err instanceof ApiError && err.code === 'memory_index_unavailable';
+              if (queued) setOpen(false);
+              setError(t(queued ? 'memory.changeQueued' : 'features.failed'));
             } finally {
               setBusy(false);
             }
@@ -49,9 +52,9 @@ export function MemoryEditor({ id, content }: { id: string; content: string }) {
           <button type="submit" disabled={busy || !value.trim()}>
             {t('common.save')}
           </button>
-          {error && <p role="alert">{t('features.failed')}</p>}
         </form>
       )}
+      {error && <p role="status">{error}</p>}
     </div>
   );
 }

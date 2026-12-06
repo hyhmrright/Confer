@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
+import { stubApiMethods } from '../test/api-methods.js';
 
 // The drawer's most important property — that a closed drawer is out of the tab
 // order — comes from `display: none`, and CSS does not apply in these tests. It
@@ -18,21 +19,16 @@ const get = mock(async (path: string) => {
   return {};
 });
 
-mock.module('../lib/api.js', () => ({
-  api: {
+stubApiMethods(
+  {
     get,
     post: mock(async () => ({})),
     put: mock(async () => ({})),
     patch: mock(async () => ({})),
-    del: mock(async () => ({})),
+    delete: mock(async () => ({})),
   },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => 'test-token'),
-}));
+  'test-token',
+);
 
 // ChatLayout opens a socket on mount; stub every entry point it reaches for.
 mock.module('../lib/ws.js', () => ({
@@ -79,10 +75,13 @@ const draw = () =>
     </MemoryRouter>,
   );
 const hamburger = () => screen.queryByRole('button', { name: 'Open navigation' });
-// Both the top bar and the content go inert together, so the drawer is the only
-// region left interactive. 0 means the drawer is not acting as an overlay.
-const inertCount = () => document.querySelectorAll('[inert]').length;
-const OVERLAID = 2;
+function expectBackgroundInert(expected: boolean) {
+  const emptyTitle = screen.getByText('Pick a conversation');
+  const opener = document.querySelector('[aria-controls="app-drawer"]');
+  expect(opener).not.toBeNull();
+  expect(emptyTitle.closest('[inert]') !== null).toBe(expected);
+  expect(opener?.closest('[inert]') !== null).toBe(expected);
+}
 
 beforeEach(() => {
   narrow = false;
@@ -113,7 +112,7 @@ describe('ChatLayout responsive shell', () => {
 
     // No backdrop, and nothing inert: at this width the rail and sidebar are
     // ordinary layout, so there is nothing for them to cover.
-    expect(inertCount()).toBe(0);
+    expectBackgroundInert(false);
     expect(screen.queryByRole('button', { name: 'Close navigation' })).toBeNull();
   });
 
@@ -121,12 +120,12 @@ describe('ChatLayout responsive shell', () => {
     setNarrow(true);
     draw();
     await waitFor(() => expect(get).toHaveBeenCalled());
-    expect(inertCount()).toBe(0);
+    expectBackgroundInert(false);
 
     fireEvent.click(hamburger() as HTMLElement);
 
     expect(hamburger()?.getAttribute('aria-expanded')).toBe('true');
-    expect(inertCount()).toBe(OVERLAID);
+    expectBackgroundInert(true);
   });
 
   test('Escape closes the drawer and releases the content', async () => {
@@ -134,11 +133,11 @@ describe('ChatLayout responsive shell', () => {
     draw();
     await waitFor(() => expect(get).toHaveBeenCalled());
     fireEvent.click(hamburger() as HTMLElement);
-    expect(inertCount()).toBe(OVERLAID);
+    expectBackgroundInert(true);
 
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    expect(inertCount()).toBe(0);
+    expectBackgroundInert(false);
     expect(hamburger()?.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -150,7 +149,7 @@ describe('ChatLayout responsive shell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Close navigation' }));
 
-    expect(inertCount()).toBe(0);
+    expectBackgroundInert(false);
   });
 
   // Widening the viewport turns the drawer back into ordinary layout. If the
@@ -161,11 +160,11 @@ describe('ChatLayout responsive shell', () => {
     draw();
     await waitFor(() => expect(get).toHaveBeenCalled());
     fireEvent.click(hamburger() as HTMLElement);
-    expect(inertCount()).toBe(OVERLAID);
+    expectBackgroundInert(true);
 
     setNarrow(false);
 
-    await waitFor(() => expect(inertCount()).toBe(0));
+    await waitFor(() => expectBackgroundInert(false));
     expect(hamburger()?.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -176,11 +175,11 @@ describe('ChatLayout responsive shell', () => {
     fireEvent.click(hamburger() as HTMLElement);
 
     fireEvent.click(screen.getByTitle('Contacts'));
-    expect(inertCount()).toBe(OVERLAID);
+    expect(screen.queryByRole('button', { name: 'Close navigation' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByRole('dialog')).toBeDefined();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(inertCount()).toBe(OVERLAID);
+    expect(screen.getByRole('button', { name: 'Add' })).toBeDefined();
   });
 });

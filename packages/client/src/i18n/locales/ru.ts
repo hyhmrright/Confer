@@ -293,6 +293,9 @@ export const ru: Resources = {
     configSaveError: 'Не удалось сохранить, попробуйте ещё раз',
   },
   conversations: {
+    unreadOnly: 'Только непрочитанные',
+    noUnread: 'Нет непрочитанных бесед',
+    actions: 'Действия с «{{title}}»',
     title: 'Диалоги',
     new: 'Новый диалог',
     searchPlaceholder: 'Поиск...',
@@ -408,6 +411,9 @@ export const ru: Resources = {
     policySaveFailed: 'Не удалось сохранить политику',
   },
   memory: {
+    saveMessage: 'Сохранить в памяти',
+    saved: 'Сохранено в памяти',
+    noMatches: 'Подходящих записей нет',
     title: 'Память',
     searchPlaceholder: 'Поиск по памяти...',
     titlePlaceholder: 'Заголовок',
@@ -422,6 +428,7 @@ export const ru: Resources = {
     pin: 'Закрепить',
     unpin: 'Открепить',
     delete: 'Удалить',
+    changeQueued: 'Изменение в очереди. Обновите список немного позже.',
     noEmbedding:
       'Сначала настройте поставщика эмбеддингов в настройках (OpenAI, ZhipuAI GLM, Qwen или локальный Ollama) — без него эту запись невозможно будет найти.',
     saveFailed: 'Эта запись не сохранена. Попробуйте ещё раз.',
@@ -450,6 +457,7 @@ export const ru: Resources = {
     statusFailed: 'Ошибка',
   },
   message: {
+    send: 'Отправить сообщение',
     roleYou: 'Вы',
     roleOwnAgent: 'Ваш агент',
     rolePeerAgent: 'Агент собеседника',
@@ -466,6 +474,9 @@ export const ru: Resources = {
     statusCallingTool: 'Вызов {{tool}}...',
     statusAnsweringPeer: 'Отвечает контакту...',
     uploading: 'Загрузка…',
+    uploadImageLimit: 'Уменьшите изображение до 5 МиБ',
+    uploadDocumentLimit: 'Размер файла не должен превышать 10 МиБ',
+    uploadFormat: 'Формат файла не поддерживается',
     uploadFailed: 'Не удалось загрузить',
     removeAttachment: 'Убрать {{name}}',
     downloadAttachment: 'Скачать {{name}}',

@@ -12,5 +12,60 @@
     "score": 48,
     "findings": { "critical": 2, "warning": 4, "suggestion": 2 },
     "scope": "monorepo packages/* (7 packages, 160 source files, ~17.7k LOC)"
+  },
+  {
+    "date": "2026-12-04",
+    "mode": "Tech Debt Assessment",
+    "score": 70,
+    "findings": {
+      "critical": 0,
+      "warning": 6,
+      "suggestion": 0
+    },
+    "scope": "Confer dev@096be55; 7 packages, infrastructure and CI; repository-wide static scan with targeted witnesses"
+  },
+  {
+    "date": "2026-12-04",
+    "mode": "Architecture Audit",
+    "score": 44,
+    "findings": {
+      "critical": 2,
+      "warning": 5,
+      "suggestion": 1
+    },
+    "scope": "Confer dev@941f7a4; all 7 workspaces, native bridge, plugin, infrastructure and CI; 277 production TS/TSX modules scanned"
+  },
+  {
+    "date": "2026-12-04",
+    "mode": "Health Dashboard",
+    "score": 95,
+    "findings": {
+      "critical": 0,
+      "warning": 4,
+      "suggestion": 0
+    },
+    "scope": "Confer dev@c97c042; all 7 workspaces; branch diff against local main"
+  },
+  {
+    "date": "2026-12-05",
+    "mode": "PR Review",
+    "score": 55,
+    "findings": {
+      "critical": 0,
+      "warning": 9,
+      "suggestion": 0
+    },
+    "scope": "Confer dev@746b44a; repository-wide scan with focused review of consult correlation, chat streaming, backup locking, provider SSE and CLI startup"
+  },
+  {
+    "date": "2026-12-05",
+    "mode": "Test Quality Review",
+    "score": 54,
+    "findings": {
+      "critical": 1,
+      "warning": 6,
+      "suggestion": 1
+    },
+    "scope": "Confer dev@f8205d9; 7 workspaces, 135 Bun test files, Rust cache, backup and MCP smoke checks, CI; full inventory and targeted behavioral witnesses"
   }
 ]

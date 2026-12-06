@@ -1,16 +1,9 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { stubApiMethods } from '../test/api-methods.js';
 
 const post = mock(async (_path: string, _body?: unknown) => ({}) as unknown);
-mock.module('../lib/api.js', () => ({
-  api: { post, get: mock(async () => ({})), put: mock(async () => ({})) },
-  setToken: mock(() => {}),
-  setRefreshToken: mock(() => {}),
-  setOnAuthExpired: mock(() => {}),
-  refreshSession: mock(async () => false),
-  setOnTokenRefreshed: mock(() => {}),
-  getToken: mock(() => null),
-}));
+stubApiMethods({ post, get: mock(async () => ({})), put: mock(async () => ({})) });
 
 const { changeLanguage } = await import('../i18n/index.js');
 const { PermissionCard } = await import('./PermissionCard.js');

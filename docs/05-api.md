@@ -274,11 +274,11 @@ POST   /api/v1/knowledge-bases/{kb_id}/documents/{doc_id}/retry # 重新入库
 
 `POST /{doc_id}/retry` 从对象存储取回原文件重新入库，先清掉该文档已有的向量再重跑，因此不会产生重复分片。原文件已不在（`storage_key` 为空）或文档仍在 `processing` 时返回 `400`。响应 `{ document }`，`status` 复位为 `processing`、`chunk_count` 归零。
 
-删除知识库会级联删除其全部文档行与 Qdrant 中的向量；删除单个文档同时清理向量与对象存储中的原文件。向量/对象存储的清理失败不会阻断数据库删除——留下孤儿对象好过留下指向已删数据的行。
+删除单文档或整库时，数据库在同一事务中撤销文档并记录向量与原文件的清理任务。检索在重排前核对文档归属与就绪状态，对端检索也重新核对共享开关。暂时无法清理的任务会在网关启动及运行期间重试。文档删除、重试均核对 URL 中的库与文档；原文件读取失败会将重试中的文档标为 `failed`，可再次重试。
 
 所有端点都 scope 到 `user.sub`：访问他人的 kb 或文档返回 `404`（而非 `403`，不泄露其存在性）。
 
-> 反向代理需放行 10 MB 请求体。`infra/nginx.conf` 在 `/api/` 上设了 `client_max_body_size 10m`；用 nginx 默认的 1 MB 时，1–10 MB 的文件根本到不了 gateway，浏览器拿到的是 nginx 自己的 413 页面。
+> 反向代理需放行 11 MB 请求体。`infra/nginx.conf` 在 `/api/` 上设了 `client_max_body_size 11m`；用 nginx 默认的 1 MB 时，1–10 MB 的文件根本到不了 gateway，浏览器拿到的是 nginx 自己的 413 页面。
 
 ### 文件附件
 
@@ -413,7 +413,11 @@ conversation.updated          // 联系人在 {conversation_id} 里发了消息�
 `GET /api/v1/permissions/pending` 的每一行是同一个形状（额外带一个 `decision` 字段），
 由同一个构造器生成，所以轮询到的行和 socket 推来的行逐字节一致。
 
+记忆的新增、正文编辑与删除先记录操作，再同步更新索引与数据库；成功响应表示两处均已完成。索引暂不可用时返回 HTTP 503，错误详情中的 `memory_id` 与 `operation_id` 标识待恢复的操作。网关会自动重试，创建请求遇到此状态应刷新列表而非重复创建。同一记忆已有未完成操作，或生成向量期间正文发生变化时，编辑返回 HTTP 409。
+
 ## SSE（LLM streaming）
+
+仅含服务端消息 ID 的完成事件确认回复已保存。连接提前结束时，客户端可读取会话历史核对结果。
 
 ```
 GET  /api/v1/conversations/{id}/messages/{msg_id}/stream
@@ -580,7 +584,7 @@ Content-Type: application/json
 
 ### GET `/api/v1/consult/:conversationId/reply?after=:messageId&wait=:seconds`
 
-长轮询等待 peer 的异步回复（peer 经入站 `/a2a/v1/messages` 携 `thread_id` 返回，gateway 按 `thread_id` 挂回本线程）。`wait` 上限 55s。
+长轮询等待 peer 的异步回复（peer 经入站 `/a2a/v1/messages` 携 `thread_id` 返回，gateway 按 `thread_id` 挂回本线程）。`wait` 上限 55s。指定 `after` 时按问题 ID 匹配。旧版对端只回传线程 ID 时，顺序咨询仍可匹配，并发且无法唯一归属的答复保留在线程历史中，对应轮询返回 `pending`。
 
 - `200 { status: "answered", message }` — 收到回复
 - `200 { status: "pending" }` — 超时仍无回复，可稍后再轮询

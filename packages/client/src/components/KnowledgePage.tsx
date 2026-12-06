@@ -53,7 +53,7 @@ function DocRow({
           </span>
         )}
       </div>
-      <div className="flex items-center gap-1 ms-2 shrink-0 opacity-0 group-hover:opacity-100">
+      <div className="flex items-center gap-1 ms-2 shrink-0 hover:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 group-focus-within:opacity-100">
         {(doc.status === 'failed' || doc.status === 'outdated') && onRetry && (
           <button
             type="button"

@@ -15,10 +15,7 @@ description: Rebuild and redeploy changed services to the local production stack
 | `packages/gateway` | `./infra/deploy.sh gateway` |
 | 两者都改 / 不确定 | `./infra/deploy.sh` |
 
-脚本内部就是原来那串 `bun run build && docker compose build && up -d`，只是在
-build **之前**先把即将被顶掉的镜像重 tag 为 `:previous`。`docker compose build`
-会就地覆盖 `:latest`，旧镜像随即失去名字、被下一次 prune 回收 —— 那样出了问题就
-没有退路了。
+脚本暂存运行镜像，构建并等待服务健康后，才将被替换的镜像标记为 `:previous`。失败时可重试，原有回滚点仍可使用。
 
 **2. 迁移无需任何额外命令**
 

@@ -273,6 +273,9 @@ export const zh = {
     configSaveError: '保存失败，请重试',
   },
   conversations: {
+    unreadOnly: '只看未读',
+    noUnread: '没有未读会话',
+    actions: '管理「{{title}}」',
     title: '对话',
     new: '新对话',
     searchPlaceholder: '搜索...',
@@ -386,6 +389,9 @@ export const zh = {
     policySaveFailed: '策略保存失败',
   },
   memory: {
+    saveMessage: '存入长期记忆',
+    saved: '已存入长期记忆',
+    noMatches: '没有符合条件的记忆',
     title: '记忆',
     searchPlaceholder: '搜索记忆...',
     titlePlaceholder: '标题',
@@ -400,6 +406,7 @@ export const zh = {
     pin: '置顶',
     unpin: '取消置顶',
     delete: '删除',
+    changeQueued: '更改已加入队列，稍后刷新列表即可查看结果。',
     noEmbedding:
       '需要先在设置里配置一个 embedding 提供方（OpenAI、智谱 GLM、通义千问，或本地 Ollama），否则这条记忆无法被检索到。',
     saveFailed: '这条记忆没能保存，请重试。',
@@ -425,6 +432,7 @@ export const zh = {
     statusFailed: '失败',
   },
   message: {
+    send: '发送消息',
     roleYou: '你',
     roleOwnAgent: '你的 Agent',
     rolePeerAgent: '对方 Agent',
@@ -441,6 +449,9 @@ export const zh = {
     statusCallingTool: '正在调用 {{tool}}...',
     statusAnsweringPeer: '正在回答联系人...',
     uploading: '上传中…',
+    uploadImageLimit: '图片须在 5 MiB 以内，请缩小尺寸后重试',
+    uploadDocumentLimit: '文件须在 10 MiB 以内',
+    uploadFormat: '不支持此文件格式',
     uploadFailed: '上传失败',
     removeAttachment: '移除 {{name}}',
     downloadAttachment: '下载 {{name}}',
