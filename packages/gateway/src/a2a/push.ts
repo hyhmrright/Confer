@@ -53,8 +53,7 @@ function toView(row: ConfigRow): PushConfigView {
 }
 
 export type PushResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; reason: 'not_found' | 'invalid'; message: string };
+  { ok: true; value: T } | { ok: false; reason: 'not_found' | 'invalid'; message: string };
 
 /**
  * Register a webhook on a task the caller can see. The task must be theirs —
