@@ -5,10 +5,7 @@ import { runtimeFetcher } from './runtime-url.js';
 
 /** Why an agent has no model to run a turn on. Machine codes: the client words them. */
 export type ModelConfigError =
-  | 'no_model_configured'
-  | 'unknown_provider'
-  | 'no_key_for_provider'
-  | 'invalid_base_url';
+  'no_model_configured' | 'unknown_provider' | 'no_key_for_provider' | 'invalid_base_url';
 
 export interface AgentModel {
   provider: LLMProvider;
