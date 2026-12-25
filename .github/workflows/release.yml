@@ -140,7 +140,7 @@ jobs:
             exit 1
           fi
 
-      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -250,7 +250,7 @@ jobs:
         # The APK is still built and still uploaded as a workflow artifact on a
         # rehearsal; only the release attachment is skipped.
         if: ${{ !inputs.dry_run && startsWith(needs.prepare.outputs.tag, 'v') }}
-        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           # Match the desktop job: draft on tag push, published on re-release.
           draft: ${{ github.event_name != 'workflow_dispatch' }}
